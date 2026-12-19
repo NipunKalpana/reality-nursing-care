@@ -17,9 +17,10 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/jpeg',
   'image/jpg',
   'image/png',
+  'image/webp',
   'application/pdf',
 ]);
-const ALLOWED_EXTENSIONS = /\.(jpe?g|png|pdf)$/i;
+const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf)$/i;
 const SRI_LANKAN_PHONE_REGEX = /^0\d{9}$/;
 
 export default function BankTransferModal({
@@ -62,12 +63,12 @@ export default function BankTransferModal({
   const handleFileChange = (file) => {
     if (!file) return;
     const validType =
-      ALLOWED_MIME_TYPES.has((file.type || '').toLowerCase()) ||
+      ALLOWED_MIME_TYPES.has((file.type || '').toLowerCase()) &&
       ALLOWED_EXTENSIONS.test(file.name || '');
 
     if (!validType) {
       setSlipFile(null);
-      setErrorMessage('Invalid format. Upload a .pdf, .jpg, .jpeg, or .png slip.');
+      setErrorMessage('Invalid format. Upload a .pdf, .jpg, .jpeg, .png, or .webp slip.');
       return;
     }
     if (file.size > MAX_SLIP_BYTES) {
@@ -330,7 +331,7 @@ export default function BankTransferModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
               onChange={(e) => handleFileChange(e.target.files?.[0])}
               className="hidden"
             />

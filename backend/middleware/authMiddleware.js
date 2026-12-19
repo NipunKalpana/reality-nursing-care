@@ -45,7 +45,7 @@ const protect = async (req, _res, next) => {
       return next(createHttpError('Server authentication configuration error', 500));
     }
 
-    const decoded = jwt.verify(token, jwtSecret);
+    const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
 
     if (mongoose.connection.readyState !== 1) {
       return next(

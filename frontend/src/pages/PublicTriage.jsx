@@ -29,8 +29,13 @@ import BankTransferModal from '../components/BankTransferModal';
 
 const SRI_LANKAN_PHONE_REGEX = /^0\d{9}$/;
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png']);
-const ALLOWED_EXTENSIONS = /\.(jpe?g|png)$/i;
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
 
 export default function PublicTriage() {
   const navigate = useNavigate();
@@ -52,8 +57,9 @@ export default function PublicTriage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedTicket, setSubmittedTicket] = useState(null);
 
-  // Public Triage Status Search state
-  const [statusQuery, setStatusQuery] = useState('');
+  // Public Triage Status Search state (requires both Ticket ID & Mobile Number)
+  const [statusTicketId, setStatusTicketId] = useState('');
+  const [statusMobileNumber, setStatusMobileNumber] = useState('');
   const [searchingStatus, setSearchingStatus] = useState(false);
   const [statusSearchError, setStatusSearchError] = useState('');
   const [statusSearchResult, setStatusSearchResult] = useState(null);
@@ -104,7 +110,7 @@ export default function PublicTriage() {
       clearSelectedPhoto();
       setFieldErrors((prev) => ({
         ...prev,
-        woundPhoto: 'Invalid file format. Please upload a .jpg, .jpeg, or .png image.',
+        woundPhoto: 'Invalid file format. Please upload a .jpg, .jpeg, .png, or .webp image.',
       }));
       return;
     }
@@ -193,12 +199,13 @@ export default function PublicTriage() {
     }
   };
 
-  const refreshStatusSearch = async (queryText) => {
-    const trimmed = String(queryText || statusQuery).trim();
-    if (!trimmed) return;
+  const refreshStatusSearch = async (ticketIdArg, mobileArg) => {
+    const cleanTicketId = String(ticketIdArg || statusTicketId).trim();
+    const cleanMobile = String(mobileArg || statusMobileNumber).trim();
+    if (!cleanTicketId || !cleanMobile) return;
     try {
       const response = await axiosClient.get(
-        `/triage/status?query=${encodeURIComponent(trimmed)}`
+        `/triage/status?ticketId=${encodeURIComponent(cleanTicketId)}&mobileNumber=${encodeURIComponent(cleanMobile)}`
       );
       setStatusSearchResult(response.data?.data || null);
     } catch {
@@ -208,14 +215,22 @@ export default function PublicTriage() {
 
   const handleStatusSearch = async (event) => {
     event.preventDefault();
-    const trimmed = statusQuery.trim();
+    const cleanTicketId = statusTicketId.trim();
+    const cleanMobile = statusMobileNumber.trim();
     setStatusSearchError('');
     setPaymentFeedback('');
     setStatusSearchResult(null);
 
-    if (!trimmed) {
+    if (!cleanTicketId || !cleanMobile) {
       setStatusSearchError(
-        'Enter a Triage Ticket ID or a 10-digit Mobile Number to check status.'
+        'Enter both your Triage Ticket ID and registered 10-digit Mobile Number to check status.'
+      );
+      return;
+    }
+
+    if (!SRI_LANKAN_PHONE_REGEX.test(cleanMobile)) {
+      setStatusSearchError(
+        'Enter a valid 10-digit Sri Lankan mobile number starting with 0.'
       );
       return;
     }
@@ -223,13 +238,13 @@ export default function PublicTriage() {
     setSearchingStatus(true);
     try {
       const response = await axiosClient.get(
-        `/triage/status?query=${encodeURIComponent(trimmed)}`
+        `/triage/status?ticketId=${encodeURIComponent(cleanTicketId)}&mobileNumber=${encodeURIComponent(cleanMobile)}`
       );
       setStatusSearchResult(response.data?.data || null);
     } catch (error) {
       setStatusSearchError(
         error.response?.data?.message ||
-          'No triage request found matching that Ticket ID or Mobile Number.'
+          'No triage request found matching that Ticket ID and Mobile Number.'
       );
     } finally {
       setSearchingStatus(false);
@@ -237,15 +252,9 @@ export default function PublicTriage() {
   };
 
   const handleApprovedRegisterRedirect = () => {
-    if (
-      statusSearchResult?.searchType === 'mobileNumber' &&
-      statusSearchResult?.matchedMobile
-    ) {
-      navigate(
-        `/login?mode=register&mobile=${encodeURIComponent(
-          statusSearchResult.matchedMobile
-        )}`
-      );
+    const cleanMobile = statusMobileNumber.trim();
+    if (SRI_LANKAN_PHONE_REGEX.test(cleanMobile)) {
+      navigate(`/login?mode=register&mobile=${encodeURIComponent(cleanMobile)}`);
     } else {
       navigate('/login?mode=register');
     }
@@ -327,8 +336,9 @@ export default function PublicTriage() {
 
             <p className="mt-4 text-sm text-slate-600 leading-relaxed">
               Your wound assessment request has been securely queued for clinical review by a
-              Reality Nursing Care Center administrator. Once approved, your patient portal
-              account will be activated using your mobile number.
+              Reality Nursing Care Center administrator. Once approved, you can create your
+              patient portal account using your email address and mobile number to track
+              visits.
             </p>
 
             <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5 space-y-3">
@@ -652,7 +662,7 @@ export default function PublicTriage() {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                       onChange={(e) => handlePhotoSelection(e.target.files?.[0])}
                       className="hidden"
                     />
@@ -699,26 +709,41 @@ export default function PublicTriage() {
                 Check Triage Request Status
               </h2>
               <p className="text-sm text-slate-600">
-                Search using your Triage Ticket ID or 10-digit Mobile Number to track review
-                progress.
+                Enter both your Triage Ticket ID and registered 10-digit Mobile Number to
+                track review progress.
               </p>
             </div>
           </div>
 
           <form
             onSubmit={handleStatusSearch}
-            className="mt-5 flex flex-col gap-3 sm:flex-row"
+            className="mt-5 grid gap-3 sm:grid-cols-[1fr_220px_auto]"
           >
-            <div className="relative flex-1">
+            <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                value={statusQuery}
+                value={statusTicketId}
                 onChange={(e) => {
-                  setStatusQuery(e.target.value);
+                  setStatusTicketId(e.target.value);
                   if (statusSearchError) setStatusSearchError('');
                 }}
-                placeholder="Enter Triage Ticket ID or Mobile Number (e.g., 0771234567)"
+                placeholder="Triage Ticket ID"
+                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-100"
+              />
+            </div>
+
+            <div className="relative">
+              <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="tel"
+                maxLength={10}
+                value={statusMobileNumber}
+                onChange={(e) => {
+                  setStatusMobileNumber(e.target.value);
+                  if (statusSearchError) setStatusSearchError('');
+                }}
+                placeholder="Mobile (e.g., 0771234567)"
                 className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-100"
               />
             </div>
@@ -768,7 +793,7 @@ export default function PublicTriage() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-bold text-slate-900">
-                        {ticketItem.patientName}
+                        {ticketItem.woundLabel || 'Wound Triage Request'}
                       </p>
                       <p className="text-xs font-mono text-slate-500">
                         Ticket ID: {ticketItem._id}
@@ -788,7 +813,13 @@ export default function PublicTriage() {
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-600">{ticketItem.description}</p>
+                  {ticketItem.appointment?.appointmentDateTime && (
+                    <p className="text-xs text-slate-600">
+                      Visit Status: <span className="font-semibold">{ticketItem.appointment.status}</span>{' '}
+                      ({ticketItem.appointment.visitType}) &bull;{' '}
+                      {new Date(ticketItem.appointment.appointmentDateTime).toLocaleString()}
+                    </p>
+                  )}
                   <p className="text-[11px] text-slate-500">
                     Submitted: {new Date(ticketItem.createdAt).toLocaleString()}
                   </p>
@@ -944,7 +975,7 @@ export default function PublicTriage() {
         bankSettings={bankSettings}
         invoice={publicPayTarget?.invoice}
         publicTicketId={publicPayTarget?.ticket?._id || null}
-        defaultMobileNumber={statusSearchResult?.matchedMobile || ''}
+        defaultMobileNumber={statusMobileNumber.trim()}
         onSuccess={async (data) => {
           setPaymentFeedback(
             data?.message || 'Payment Slip Under Review. Thank you!'

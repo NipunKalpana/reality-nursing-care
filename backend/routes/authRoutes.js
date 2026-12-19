@@ -17,6 +17,10 @@ const {
   deleteNurseAccount,
 } = require('../controllers/authController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
+const {
+  authCredentialLimiter,
+  otpVerificationLimiter,
+} = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
 
@@ -24,15 +28,17 @@ const router = express.Router();
  * Authentication, User Onboarding, Admin Nurse Invite Code & Staff Routes
  * Base Path: /api/auth
  */
-router.post('/register', registerUser);
-router.post('/register/send-otp', sendRegistrationOtp);
-router.post('/register/verify-otp', verifyRegistrationOtp);
-router.post('/login', loginUser);
-router.post('/login/verify-otp', verifyLoginOtp);
-router.post('/forgot-password/send-otp', sendForgotPasswordOtp);
-router.post('/forgot-password/reset', resetPasswordWithOtp);
+router.post('/register', authCredentialLimiter, registerUser);
+router.post('/register/send-otp', authCredentialLimiter, sendRegistrationOtp);
+router.post('/register/verify-otp', otpVerificationLimiter, verifyRegistrationOtp);
+router.post('/login', authCredentialLimiter, loginUser);
+router.post('/login/verify-otp', otpVerificationLimiter, verifyLoginOtp);
+router.post('/forgot-password/send-otp', authCredentialLimiter, sendForgotPasswordOtp);
+router.post('/forgot-password/reset', otpVerificationLimiter, resetPasswordWithOtp);
 router.get('/me', protect, getUserProfile);
-router.post('/seed', seedInitialUsers);
+if (process.env.NODE_ENV !== 'production') {
+  router.post('/seed', seedInitialUsers);
+}
 
 router.post('/nurse-codes', protect, authorizeRoles('Admin'), generateNurseInviteCode);
 router.get('/nurse-codes', protect, authorizeRoles('Admin'), getNurseInviteCodes);

@@ -39,6 +39,11 @@ const otpVerificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    failedAttempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     expiresAt: {
       type: Date,
       required: true,

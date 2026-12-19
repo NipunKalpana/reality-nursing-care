@@ -192,6 +192,10 @@ const markInvoicePaid = async (req, res, next) => {
       );
     }
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return next(createHttpError('Invalid invoice identifier', 400));
+    }
+
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) {
       return next(createHttpError('Invoice not found', 404));
@@ -275,6 +279,10 @@ const uploadInvoicePaymentSlip = async (req, res, next) => {
       );
     }
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return next(createHttpError('Invalid invoice identifier', 400));
+    }
+
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) {
       await removeUploadedFileQuietly(req.file);
@@ -283,7 +291,8 @@ const uploadInvoicePaymentSlip = async (req, res, next) => {
 
     if (
       req.user.role === 'Patient' &&
-      invoice.patientId.toString() !== req.user._id.toString()
+      (!invoice.patientId ||
+        invoice.patientId.toString() !== req.user._id.toString())
     ) {
       await removeUploadedFileQuietly(req.file);
       return next(

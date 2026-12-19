@@ -10,9 +10,9 @@ const NurseInviteCode = require('../models/NurseInviteCode');
 const OtpVerification = require('../models/OtpVerification');
 const { createUniqueNurseInviteCode } = require('../utils/nurseInviteHelper');
 const { sendOtpEmail } = require('../utils/emailService');
+const { issueOtpRecord, verifyOtpRecord } = require('../utils/otpHelper');
 
 const PHONE_REGEX = /^0\d{9}$/;
-const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 
 const ROLE_NORMALIZATION_MAP = {
   patient: 'Patient',
@@ -27,98 +27,6 @@ const PORTAL_REJECTION_MESSAGES = {
     'Access denied: This portal is strictly for Clinic Administrators. Please sign in through the correct portal.',
   Patient:
     'Access denied: Staff accounts cannot sign in via the Patient Portal. Please use the appropriate staff portal.',
-};
-
-/**
- * Generates a cryptographically random 6-digit numeric OTP string.
- *
- * @returns {string} 6-digit OTP code.
- */
-const generateSixDigitOtp = () => crypto.randomInt(100000, 1000000).toString();
-
-/**
- * Computes a SHA-256 hex digest for an OTP code.
- *
- * @param {string} otpCode - Plaintext 6-digit OTP.
- * @returns {string} Hex digest.
- */
-const hashOtpCode = (otpCode) =>
-  crypto.createHash('sha256').update(String(otpCode || '').trim()).digest('hex');
-
-/**
- * Issues and persists a fresh 6-digit OTP verification record (replacing any
- * prior OTPs for the same email, purpose, and role).
- *
- * @async
- * @param {object} params - OTP parameters.
- * @param {string} params.email - Normalized email address.
- * @param {'register'|'login'|'reset'} params.purpose - Verification flow purpose.
- * @param {'Patient'|'Nurse'|'Admin'} params.role - Portal role.
- * @param {object|null} [params.pendingPayload=null] - Deferred registration data.
- * @returns {Promise<string>} Plaintext 6-digit OTP to email.
- */
-const issueOtpRecord = async ({ email, purpose, role, pendingPayload = null }) => {
-  await OtpVerification.deleteMany({ email, purpose, role });
-  const otpCode = generateSixDigitOtp();
-  await OtpVerification.create({
-    email,
-    otpHash: hashOtpCode(otpCode),
-    purpose,
-    role,
-    pendingPayload,
-    expiresAt: new Date(Date.now() + OTP_EXPIRY_MS),
-  });
-  return otpCode;
-};
-
-/**
- * Validates a submitted 6-digit OTP against the stored OtpVerification record.
- *
- * @async
- * @param {object} params - Verification lookup parameters.
- * @param {string} params.email - Normalized email address.
- * @param {string} params.otp - Submitted 6-digit OTP.
- * @param {'register'|'login'|'reset'} params.purpose - Verification flow purpose.
- * @param {'Patient'|'Nurse'|'Admin'} [params.role] - Expected role.
- * @returns {Promise<import('mongoose').Document>} Matching OTP verification document.
- */
-const verifyOtpRecord = async ({ email, otp, purpose, role }) => {
-  const cleanOtp = String(otp || '').trim();
-  if (!/^\d{6}$/.test(cleanOtp)) {
-    throw createHttpError('Please enter a valid 6-digit verification code', 400);
-  }
-
-  const filter = { email, purpose };
-  if (role) {
-    filter.role = role;
-  }
-
-  const record = await OtpVerification.findOne(filter).sort({ createdAt: -1 });
-  if (!record) {
-    throw createHttpError(
-      'Verification code not found or expired. Please request a new code.',
-      400
-    );
-  }
-
-  if (new Date(record.expiresAt).getTime() <= Date.now()) {
-    await OtpVerification.deleteOne({ _id: record._id }).catch(() => {});
-    throw createHttpError(
-      'Verification code has expired. Please request a new code.',
-      400
-    );
-  }
-
-  const submittedHashBuf = Buffer.from(hashOtpCode(cleanOtp), 'utf8');
-  const storedHashBuf = Buffer.from(record.otpHash, 'utf8');
-  if (
-    submittedHashBuf.length !== storedHashBuf.length ||
-    !crypto.timingSafeEqual(submittedHashBuf, storedHashBuf)
-  ) {
-    throw createHttpError('Invalid verification code. Please check and try again.', 401);
-  }
-
-  return record;
 };
 
 /**
@@ -177,7 +85,10 @@ const generateToken = (user) => {
   return jwt.sign(
     { id: user._id.toString(), role: user.role },
     jwtSecret,
-    { expiresIn: process.env.JWT_EXPIRE || '1d' }
+    {
+      algorithm: 'HS256',
+      expiresIn: process.env.JWT_EXPIRE || '1d',
+    }
   );
 };
 
@@ -382,8 +293,34 @@ const registerUser = async (req, res, next) => {
       );
     }
 
+    const body = req.body || {};
+    if (
+      body.role !== undefined &&
+      body.role !== null &&
+      String(body.role).trim() !== '' &&
+      String(body.role).trim().toLowerCase() !== 'patient'
+    ) {
+      return next(
+        createHttpError(
+          'Access denied: Role escalation is prohibited on direct registration.',
+          403
+        )
+      );
+    }
+
+    // Strict mass-assignment whitelist: force Patient role and strip privileged fields
+    const sanitizedBody = {
+      name: body.name,
+      email: body.email,
+      password: body.password,
+      mobileNumber: body.mobileNumber,
+      homeAddress: body.homeAddress,
+      currentRegion: body.currentRegion,
+      role: 'Patient',
+    };
+
     const { role, userPayload, validNurseInviteDoc } =
-      await validateAndPrepareRegistration(req.body);
+      await validateAndPrepareRegistration(sanitizedBody);
     const { user, token, linkedTriageCount } = await finalizeUserCreation({
       role,
       userPayload,
@@ -606,6 +543,15 @@ const loginUser = async (req, res, next) => {
       return next(createHttpError('Invalid email or password', 401));
     }
 
+    if (user.mustResetPassword) {
+      return next(
+        createHttpError(
+          'Account password setup required. Please use "Forgot Password?" to set a new password via Email OTP.',
+          403
+        )
+      );
+    }
+
     if (!user.isActive) {
       const deactivatedMessage =
         user.role === 'Nurse'
@@ -691,7 +637,12 @@ const verifyLoginOtp = async (req, res, next) => {
     const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
-      return next(createHttpError('Account not found', 404));
+      return next(
+        createHttpError(
+          'Verification code not found or expired. Please request a new code.',
+          400
+        )
+      );
     }
 
     if (!user.isActive) {
@@ -777,34 +728,44 @@ const sendForgotPasswordOtp = async (req, res, next) => {
     const normalizedEmail = String(email).toLowerCase().trim();
     const user = await User.findOne({ email: normalizedEmail });
 
-    if (!user) {
-      return next(createHttpError('No account found with this email address', 404));
+    const genericMessage =
+      'If an account with that email exists for this portal, a 6-digit password reset code has been sent.';
+
+    if (
+      !user ||
+      !user.isActive ||
+      (normalizedExpectedRole && user.role !== normalizedExpectedRole)
+    ) {
+      return res.status(200).json({
+        success: true,
+        message: genericMessage,
+        data: {
+          email: normalizedEmail,
+          emailSent: false,
+        },
+      });
     }
 
-    if (!user.isActive) {
-      return next(
-        createHttpError(
-          'Your account has been deactivated by the Clinic Administrator. Please contact management.',
-          403
-        )
-      );
+    let otpCode;
+    try {
+      otpCode = await issueOtpRecord({
+        email: user.email,
+        purpose: 'reset',
+        role: user.role,
+      });
+    } catch (err) {
+      if (err.statusCode === 429) {
+        return res.status(200).json({
+          success: true,
+          message: genericMessage,
+          data: {
+            email: normalizedEmail,
+            emailSent: false,
+          },
+        });
+      }
+      throw err;
     }
-
-    if (normalizedExpectedRole && user.role !== normalizedExpectedRole) {
-      return next(
-        createHttpError(
-          PORTAL_REJECTION_MESSAGES[normalizedExpectedRole] ||
-            'Access denied: Please reset your password from your assigned role portal.',
-          403
-        )
-      );
-    }
-
-    const otpCode = await issueOtpRecord({
-      email: user.email,
-      purpose: 'reset',
-      role: user.role,
-    });
 
     const emailResult = await sendOtpEmail(
       user.email,
@@ -815,12 +776,9 @@ const sendForgotPasswordOtp = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: emailResult.sent
-        ? `A 6-digit password reset code has been sent to ${user.email}.`
-        : `Password reset code generated for ${user.email}. Email delivery fell back to server console logs.`,
+      message: genericMessage,
       data: {
         email: user.email,
-        role: user.role,
         emailSent: Boolean(emailResult.sent),
       },
     });
@@ -874,25 +832,15 @@ const resetPasswordWithOtp = async (req, res, next) => {
     const normalizedEmail = String(email).toLowerCase().trim();
     const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
-    if (!user) {
-      return next(createHttpError('No account found with this email address', 404));
-    }
-
-    if (!user.isActive) {
+    if (
+      !user ||
+      !user.isActive ||
+      (normalizedExpectedRole && user.role !== normalizedExpectedRole)
+    ) {
       return next(
         createHttpError(
-          'Your account has been deactivated by the Clinic Administrator. Please contact management.',
-          403
-        )
-      );
-    }
-
-    if (normalizedExpectedRole && user.role !== normalizedExpectedRole) {
-      return next(
-        createHttpError(
-          PORTAL_REJECTION_MESSAGES[normalizedExpectedRole] ||
-            'Access denied: Please reset your password from your assigned role portal.',
-          403
+          'Verification code not found or expired. Please request a new code.',
+          400
         )
       );
     }
@@ -905,6 +853,7 @@ const resetPasswordWithOtp = async (req, res, next) => {
     });
 
     user.password = String(newPassword);
+    user.mustResetPassword = false;
     await user.save();
 
     await OtpVerification.deleteMany({
@@ -952,13 +901,11 @@ const getUserProfile = async (req, res, next) => {
 };
 
 /**
- * Seeds initial academic and clinical demonstration accounts idempotently:
- * 1 Admin (`admin@realitycare.lk`), 2 Registered Nurses (`nurse1@realitycare.lk`,
- * `nurse2@realitycare.lk`), and 1 Patient (`patient@realitycare.lk`),
- * all configured with password `Password@123`.
+ * Seeds initial academic and clinical demonstration accounts idempotently in
+ * non-production environments only. Disabled in production (`NODE_ENV === 'production'`).
  *
  * @route   POST /api/auth/seed
- * @access  Public (Development / Initial Setup)
+ * @access  Public (Development / Non-Production Only)
  * @async
  * @function seedInitialUsers
  * @param {import('express').Request} _req - Express request object.
@@ -968,6 +915,10 @@ const getUserProfile = async (req, res, next) => {
  */
 const seedInitialUsers = async (_req, res, next) => {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      return next(createHttpError('Route not found', 404));
+    }
+
     if (!isDatabaseConnected()) {
       return next(
         createHttpError(
@@ -977,7 +928,8 @@ const seedInitialUsers = async (_req, res, next) => {
       );
     }
 
-    const defaultPassword = 'Password@123';
+    const defaultPassword =
+      process.env.SEED_DEFAULT_PASSWORD || crypto.randomBytes(18).toString('base64url');
     const seedAccounts = [
       {
         name: 'Dr. Aravinda Perera',

@@ -421,6 +421,10 @@ const getPatientWoundHistory = async (req, res, next) => {
     const { patientId } = req.params;
     const { rootCaseId } = req.query;
 
+    if (!mongoose.isValidObjectId(patientId)) {
+      return next(createHttpError('Invalid patient identifier', 400));
+    }
+
     if (req.user.role === 'Patient' && req.user._id.toString() !== patientId) {
       return next(
         createHttpError(
@@ -428,6 +432,21 @@ const getPatientWoundHistory = async (req, res, next) => {
           403
         )
       );
+    }
+
+    if (req.user.role === 'Nurse') {
+      const [hasAssignedAppt, hasRecordedAssessment] = await Promise.all([
+        Appointment.exists({ patientId, assignedNurseId: req.user._id }),
+        WoundAssessment.exists({ patientId, nurseId: req.user._id }),
+      ]);
+      if (!hasAssignedAppt && !hasRecordedAssessment) {
+        return next(
+          createHttpError(
+            'Access denied: Nurses may only view wound history for assigned patients',
+            403
+          )
+        );
+      }
     }
 
     const filter = { patientId };

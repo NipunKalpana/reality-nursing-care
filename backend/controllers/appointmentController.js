@@ -381,6 +381,10 @@ const assignNurseToAppointment = async (req, res, next) => {
       );
     }
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return next(createHttpError('Invalid appointment identifier', 400));
+    }
+
     const appointment = await Appointment.findById(req.params.id);
     if (!appointment) {
       return next(createHttpError('Appointment not found', 404));
@@ -481,7 +485,11 @@ const updateAppointmentStatus = async (req, res, next) => {
       );
     }
 
-    const { status } = req.body;
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return next(createHttpError('Invalid appointment identifier', 400));
+    }
+
+    const { status } = req.body || {};
 
     if (!status || !UPDATABLE_STATUSES.includes(status)) {
       return next(
@@ -490,6 +498,10 @@ const updateAppointmentStatus = async (req, res, next) => {
           400
         )
       );
+    }
+
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return next(createHttpError('Invalid appointment identifier', 400));
     }
 
     const appointment = await Appointment.findById(req.params.id);

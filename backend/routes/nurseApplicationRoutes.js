@@ -8,6 +8,10 @@ const {
 } = require('../controllers/nurseApplicationController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const { uploadNurseCertificates } = require('../middleware/uploadMiddleware');
+const {
+  authCredentialLimiter,
+  otpVerificationLimiter,
+} = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
 
@@ -15,8 +19,8 @@ const router = express.Router();
  * Public Nurse Recruitment & Admin Review Routes
  * Base Path: /api/nurse-applications
  */
-router.post('/send-otp', sendNurseApplicationOtp);
-router.post('/', uploadNurseCertificates, submitNurseApplication);
+router.post('/send-otp', authCredentialLimiter, sendNurseApplicationOtp);
+router.post('/', otpVerificationLimiter, uploadNurseCertificates, submitNurseApplication);
 router.get('/', protect, authorizeRoles('Admin'), getNurseApplications);
 router.patch(
   '/:id/approve',

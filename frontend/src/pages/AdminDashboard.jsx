@@ -126,9 +126,11 @@ export default function AdminDashboard() {
       setActionFeedback({
         type: 'success',
         title: accountCreated
-          ? 'Ticket Approved, Patient Account & Appointment Created'
+          ? 'Ticket Approved, Patient Profile & Appointment Created'
           : 'Ticket Approved & Unassigned Appointment Queued',
-        detail: `Patient login email: ${patient?.email || ''} (Default password: Password@123).${nurseHint}`,
+        detail: accountCreated
+          ? `Patient profile provisioned for ${patient?.name || 'patient'}. They can create their portal login via Create Account using their registered mobile number.${nurseHint}`
+          : `Linked to existing patient account (${patient?.name || 'patient'}).${nurseHint}`,
       });
     } catch (error) {
       const message =

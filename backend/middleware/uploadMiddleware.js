@@ -8,15 +8,36 @@ const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 const CLOUDINARY_FOLDER = 'reality-nursing-care';
 const MAX_WOUND_PHOTO_BYTES = 5 * 1024 * 1024; // 5MB strict limit
 const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024; // 5MB strict limit
-const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png']);
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png']);
-const DOCUMENT_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.pdf']);
+const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+const DOCUMENT_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
 const DOCUMENT_MIME_TYPES = new Set([
   'image/jpeg',
   'image/jpg',
   'image/png',
+  'image/webp',
   'application/pdf',
 ]);
+const BLOCKED_EXTENSIONS = new Set(['.svg', '.html', '.htm', '.xhtml', '.xml']);
+const BLOCKED_MIME_TYPES = new Set([
+  'image/svg+xml',
+  'text/html',
+  'application/xhtml+xml',
+  'application/xml',
+  'text/xml',
+]);
+const EXTENSION_MIME_MAP = {
+  '.jpg': new Set(['image/jpeg', 'image/jpg']),
+  '.jpeg': new Set(['image/jpeg', 'image/jpg']),
+  '.png': new Set(['image/png']),
+  '.webp': new Set(['image/webp']),
+  '.pdf': new Set(['application/pdf']),
+};
 
 const isHttpUrl = (value) => /^https?:\/\//i.test(String(value || '').trim());
 
@@ -115,9 +136,24 @@ const createFileUploader = ({
 }) => {
   const fileFilter = (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
-    const mimetype = (file.mimetype || '').toLowerCase();
+    const mimetype = (file.mimetype || '').toLowerCase().split(';')[0].trim();
 
-    if (!allowedExtensions.has(ext) || !allowedMimeTypes.has(mimetype)) {
+    if (BLOCKED_EXTENSIONS.has(ext) || BLOCKED_MIME_TYPES.has(mimetype)) {
+      return cb(
+        createHttpError(
+          'Blocked file type. SVG and HTML files are strictly prohibited.',
+          400
+        )
+      );
+    }
+
+    const expectedMimes = EXTENSION_MIME_MAP[ext];
+    if (
+      !allowedExtensions.has(ext) ||
+      !allowedMimeTypes.has(mimetype) ||
+      !expectedMimes ||
+      !expectedMimes.has(mimetype)
+    ) {
       return cb(createHttpError(formatErrorMessage, 400));
     }
     return cb(null, true);
@@ -139,7 +175,7 @@ const createFileUploader = ({
             const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
             return {
               folder: CLOUDINARY_FOLDER,
-              resource_type: 'auto',
+              resource_type: allowedExtensions.has('.pdf') ? 'auto' : 'image',
               allowed_formats: allowedFormats,
               public_id: `${prefix}-${uniqueSuffix}`,
             };
@@ -232,7 +268,7 @@ const uploadWoundPhoto = createFileUploader({
   allowedMimeTypes: ALLOWED_MIME_TYPES,
   maxBytes: MAX_WOUND_PHOTO_BYTES,
   formatErrorMessage:
-    'Invalid file format. Only .jpg, .jpeg, and .png wound photographs are permitted.',
+    'Invalid file format. Only .jpg, .jpeg, .png, and .webp wound photographs are permitted.',
   sizeErrorMessage: 'Wound photograph exceeds the maximum allowed size of 5MB.',
 });
 
@@ -243,7 +279,7 @@ const uploadNurseCertificate = createFileUploader({
   allowedMimeTypes: DOCUMENT_MIME_TYPES,
   maxBytes: MAX_DOCUMENT_BYTES,
   formatErrorMessage:
-    'Invalid file format. Only .pdf, .jpg, .jpeg, and .png qualification certificates are permitted.',
+    'Invalid file format. Only .pdf, .jpg, .jpeg, .png, and .webp qualification certificates are permitted.',
   sizeErrorMessage: 'Qualification certificate exceeds the maximum allowed size of 5MB.',
 });
 
@@ -255,7 +291,7 @@ const uploadNurseCertificates = createFileUploader({
   maxBytes: MAX_DOCUMENT_BYTES,
   maxFiles: 5,
   formatErrorMessage:
-    'Invalid file format. Only .pdf, .jpg, .jpeg, and .png qualification certificates are permitted.',
+    'Invalid file format. Only .pdf, .jpg, .jpeg, .png, and .webp qualification certificates are permitted.',
   sizeErrorMessage: 'Each qualification certificate must be 5MB or smaller.',
   countErrorMessage: 'You can upload a maximum of 5 qualification certificates.',
 });
@@ -267,7 +303,7 @@ const uploadPaymentSlip = createFileUploader({
   allowedMimeTypes: DOCUMENT_MIME_TYPES,
   maxBytes: MAX_DOCUMENT_BYTES,
   formatErrorMessage:
-    'Invalid file format. Only .pdf, .jpg, .jpeg, and .png bank transfer slips are permitted.',
+    'Invalid file format. Only .pdf, .jpg, .jpeg, .png, and .webp bank transfer slips are permitted.',
   sizeErrorMessage: 'Bank transfer slip exceeds the maximum allowed size of 5MB.',
 });
 

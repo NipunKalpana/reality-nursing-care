@@ -1,6 +1,8 @@
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const mongoSanitize = require('express-mongo-sanitize');
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 
@@ -21,6 +23,19 @@ const { getEmailProviderStatus } = require('./utils/emailService');
 dotenv.config({ path: path.join(__dirname, '.env') });
 
 const app = express();
+
+// Hide Express technology signature header
+app.disable('x-powered-by');
+
+// Trust first reverse-proxy hop (Render / Vercel) for accurate rate-limit IPs
+app.set('trust proxy', 1);
+
+// HTTP security headers
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://realitynursingcare.live',
@@ -91,8 +106,9 @@ const corsOptions = {
 // Core middleware
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(mongoSanitize());
 
 // Static file serving for uploaded clinical documents and profile assets
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -109,9 +125,14 @@ app.get('/', (_req, res) => {
 });
 
 /**
- * Health check endpoint verifying API availability and MongoDB connection state.
+ * Health check endpoint. In production, returns a minimal `{ status: "ok" }`
+ * payload without exposing internal provider or database metadata.
  */
 app.get('/api/health', (_req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(200).json({ status: 'ok' });
+  }
+
   const dbStates = {
     0: 'disconnected',
     1: 'connected',
@@ -119,7 +140,8 @@ app.get('/api/health', (_req, res) => {
     3: 'disconnecting',
   };
 
-  res.status(200).json({
+  return res.status(200).json({
+    status: 'ok',
     success: true,
     message: 'Reality Nursing Care Center API is operational',
     database: dbStates[mongoose.connection.readyState] || 'unknown',

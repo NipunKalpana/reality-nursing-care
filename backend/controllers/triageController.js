@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const TriageTicket = require('../models/TriageTicket');
@@ -44,21 +45,31 @@ const createHttpError = (message, statusCode) => {
 const isDatabaseConnected = () => mongoose.connection.readyState === 1;
 
 /**
- * Extracts an optional authenticated user ID from a Bearer Authorization header
- * without blocking anonymous callers when absent or invalid.
+ * Extracts and verifies an optional authenticated active user from a Bearer
+ * Authorization header without blocking anonymous callers when absent or invalid.
  *
+ * @async
  * @param {import('express').Request} req - Express request object.
- * @returns {string|null} Verified user ID or null.
+ * @returns {Promise<{ _id: object, role: string, mobileNumber?: string }|null>} Verified active user or null.
  */
-const extractOptionalUserId = (req) => {
+const extractOptionalUser = async (req) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ') || !process.env.JWT_SECRET) {
     return null;
   }
   try {
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    return decoded?.id || null;
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    });
+    if (!decoded?.id || !mongoose.isValidObjectId(decoded.id)) {
+      return null;
+    }
+    const user = await User.findById(decoded.id).select('_id role isActive mobileNumber');
+    if (!user || !user.isActive) {
+      return null;
+    }
+    return user;
   } catch {
     return null;
   }
@@ -106,7 +117,16 @@ const submitTriageRequest = async (req, res, next) => {
     let resolvedMobile = String(mobileNumber || '').trim();
     let resolvedAddress = String(homeAddress || '').trim();
 
+    const authenticatedUser = await extractOptionalUser(req);
+
     if (parentCaseId && String(parentCaseId).trim()) {
+      if (!authenticatedUser) {
+        await removeUploadedFileQuietly(req.file);
+        return next(
+          createHttpError('Authentication is required to submit a follow-up triage request', 401)
+        );
+      }
+
       const candidateParentId = String(parentCaseId).trim();
       if (!mongoose.isValidObjectId(candidateParentId)) {
         await removeUploadedFileQuietly(req.file);
@@ -117,6 +137,31 @@ const submitTriageRequest = async (req, res, next) => {
       if (!parentTicket) {
         await removeUploadedFileQuietly(req.file);
         return next(createHttpError('Parent wound case not found', 404));
+      }
+
+      if (authenticatedUser.role === 'Patient') {
+        const ownsById =
+          parentTicket.convertedPatientId &&
+          parentTicket.convertedPatientId.toString() === authenticatedUser._id.toString();
+        const ownsUnclaimedByMobile =
+          !parentTicket.convertedPatientId &&
+          authenticatedUser.mobileNumber &&
+          parentTicket.mobileNumber === authenticatedUser.mobileNumber;
+
+        if (!ownsById && !ownsUnclaimedByMobile) {
+          await removeUploadedFileQuietly(req.file);
+          return next(
+            createHttpError(
+              'Access denied: You may only submit follow-up requests for your own wound cases',
+              403
+            )
+          );
+        }
+      } else if (authenticatedUser.role !== 'Admin') {
+        await removeUploadedFileQuietly(req.file);
+        return next(
+          createHttpError('Access denied: Unauthorized role for follow-up submission', 403)
+        );
       }
 
       resolvedParentCaseId = parentTicket.parentCaseId || parentTicket._id;
@@ -138,7 +183,6 @@ const submitTriageRequest = async (req, res, next) => {
     }
 
     const initialWoundPhotoUrl = resolveUploadedFileUrl(req.file);
-    const authenticatedUserId = extractOptionalUserId(req);
 
     const ticketPayload = {
       patientName: resolvedName,
@@ -152,8 +196,8 @@ const submitTriageRequest = async (req, res, next) => {
       isFollowUp: resolvedIsFollowUp,
     };
 
-    if (authenticatedUserId && mongoose.isValidObjectId(authenticatedUserId)) {
-      ticketPayload.convertedPatientId = authenticatedUserId;
+    if (authenticatedUser && authenticatedUser.role === 'Patient') {
+      ticketPayload.convertedPatientId = authenticatedUser._id;
     }
 
     const ticket = await TriageTicket.create(ticketPayload);
@@ -172,14 +216,15 @@ const submitTriageRequest = async (req, res, next) => {
 };
 
 /**
- * Public lookup endpoint allowing patients to check the status of a triage
- * request by either Triage Ticket ID or 10-digit Mobile Number.
+ * Public lookup endpoint allowing patients to check non-sensitive triage status
+ * only when BOTH a valid Triage Ticket ID and its registered 10-digit Mobile
+ * Number are provided together (prevents mobile enumeration and PII exposure).
  *
  * @route   GET /api/triage/status
  * @access  Public
  * @async
  * @function checkTriageStatus
- * @param {import('express').Request} req - Express request object with `req.query.query`.
+ * @param {import('express').Request} req - Express request object with `ticketId` and `mobileNumber`.
  * @param {import('express').Response} res - Express response object.
  * @param {import('express').NextFunction} next - Express next middleware callback.
  * @returns {Promise<import('express').Response|void>}
@@ -195,149 +240,94 @@ const checkTriageStatus = async (req, res, next) => {
       );
     }
 
-    const rawQuery = String(req.query.query || '').trim();
-    if (!rawQuery) {
+    const cleanTicketId = String(req.query.ticketId || '').trim();
+    const cleanMobile = String(req.query.mobileNumber || '').trim();
+
+    if (!cleanTicketId || !cleanMobile) {
       return next(
         createHttpError(
-          'Please enter a Triage Ticket ID or 10-digit Mobile Number',
+          'Both Triage Ticket ID and registered 10-digit Mobile Number are required to check status.',
           400
         )
       );
     }
 
-    const sanitizePublicInvoice = (inv) =>
-      inv
+    if (!mongoose.isValidObjectId(cleanTicketId)) {
+      return next(createHttpError('Please enter a valid Triage Ticket ID.', 400));
+    }
+
+    if (!SRI_LANKAN_PHONE_REGEX.test(cleanMobile)) {
+      return next(
+        createHttpError(
+          'Please enter a valid 10-digit Sri Lankan mobile number starting with 0.',
+          400
+        )
+      );
+    }
+
+    const ticket = await TriageTicket.findOne({
+      _id: cleanTicketId,
+      mobileNumber: cleanMobile,
+    }).select('_id status woundLabel isFollowUp createdAt updatedAt');
+
+    if (!ticket) {
+      return next(
+        createHttpError(
+          'No triage ticket found matching that Ticket ID and mobile number.',
+          404
+        )
+      );
+    }
+
+    const linkedAppt = await Appointment.findOne({ triageTicketId: ticket._id })
+      .sort({ createdAt: -1 })
+      .select('_id status visitType appointmentDateTime');
+
+    const linkedInvoice = linkedAppt
+      ? await Invoice.findOne({ appointmentId: linkedAppt._id })
+          .sort({ createdAt: -1 })
+          .select(
+            '_id invoiceNumber totalAmount paymentStatus isPaidLock paidAt slipUploadedAt'
+          )
+      : null;
+
+    const sanitizedTicket = {
+      _id: ticket._id,
+      woundLabel: ticket.woundLabel || 'Primary Wound Case',
+      isFollowUp: Boolean(ticket.isFollowUp),
+      status: ticket.status,
+      isOverdue: Boolean(ticket.isOverdue),
+      createdAt: ticket.createdAt,
+      updatedAt: ticket.updatedAt,
+      appointment: linkedAppt
         ? {
-            _id: inv._id,
-            invoiceNumber: inv.invoiceNumber,
-            baseServiceCharge: inv.baseServiceCharge,
-            consumablesTotal: inv.consumablesTotal,
-            clinicServiceFee: inv.clinicServiceFee,
-            nurseRouteCharge: inv.nurseRouteCharge,
-            totalAmount: inv.totalAmount,
-            paymentMethod: inv.paymentMethod || 'Cash',
-            paymentStatus: inv.isPaidLock ? 'Paid' : inv.paymentStatus || 'Unpaid',
-            paymentSlipUrl: inv.paymentSlipUrl || null,
-            transferReference: inv.transferReference || '',
-            slipUploadedAt: inv.slipUploadedAt || null,
-            isPaidLock: Boolean(inv.isPaidLock),
-            paidAt: inv.paidAt || null,
-            createdAt: inv.createdAt,
+            status: linkedAppt.status,
+            visitType: linkedAppt.visitType,
+            appointmentDateTime: linkedAppt.appointmentDateTime,
           }
-        : null;
-
-    const enrichPublicTickets = async (ticketDocs) => {
-      const ticketIds = ticketDocs.map((t) => t._id);
-      const appointments = await Appointment.find({
-        triageTicketId: { $in: ticketIds },
-      })
-        .sort({ createdAt: -1 })
-        .select('_id triageTicketId status visitType appointmentDateTime');
-
-      const apptIds = appointments.map((a) => a._id);
-      const invoices =
-        apptIds.length > 0
-          ? await Invoice.find({ appointmentId: { $in: apptIds } }).sort({
-              createdAt: -1,
-            })
-          : [];
-
-      const invoiceByApptId = new Map();
-      for (const inv of invoices) {
-        invoiceByApptId.set(inv.appointmentId.toString(), inv);
-      }
-
-      const apptByTicketId = new Map();
-      for (const appt of appointments) {
-        const key = appt.triageTicketId.toString();
-        if (!apptByTicketId.has(key)) {
-          apptByTicketId.set(key, appt);
-        }
-      }
-
-      return ticketDocs.map((doc) => {
-        const linkedAppt = apptByTicketId.get(doc._id.toString()) || null;
-        const linkedInvoice = linkedAppt
-          ? invoiceByApptId.get(linkedAppt._id.toString()) || null
-          : null;
-
-        return {
-          _id: doc._id,
-          patientName: doc.patientName,
-          woundLabel: doc.woundLabel || 'Primary Wound Case',
-          isFollowUp: Boolean(doc.isFollowUp),
-          description: doc.description,
-          status: doc.status,
-          isOverdue: Boolean(doc.isOverdue),
-          createdAt: doc.createdAt,
-          updatedAt: doc.updatedAt,
-          appointment: linkedAppt
-            ? {
-                _id: linkedAppt._id,
-                status: linkedAppt.status,
-                visitType: linkedAppt.visitType,
-                appointmentDateTime: linkedAppt.appointmentDateTime,
-              }
-            : null,
-          invoice: sanitizePublicInvoice(linkedInvoice),
-        };
-      });
+        : null,
+      invoice: linkedInvoice
+        ? {
+            _id: linkedInvoice._id,
+            invoiceNumber: linkedInvoice.invoiceNumber,
+            totalAmount: linkedInvoice.totalAmount,
+            paymentStatus: linkedInvoice.isPaidLock
+              ? 'Paid'
+              : linkedInvoice.paymentStatus || 'Unpaid',
+            slipUploadedAt: linkedInvoice.slipUploadedAt || null,
+            isPaidLock: Boolean(linkedInvoice.isPaidLock),
+            paidAt: linkedInvoice.paidAt || null,
+          }
+        : null,
     };
 
-    if (mongoose.isValidObjectId(rawQuery)) {
-      const ticket = await TriageTicket.findById(rawQuery);
-      if (!ticket) {
-        return next(
-          createHttpError('No triage ticket found for the provided Ticket ID', 404)
-        );
-      }
-
-      const enriched = await enrichPublicTickets([ticket]);
-
-      return res.status(200).json({
-        success: true,
-        data: {
-          searchType: 'ticketId',
-          matchedMobile: null,
-          ticket: enriched[0],
-          tickets: enriched,
-        },
-      });
-    }
-
-    if (SRI_LANKAN_PHONE_REGEX.test(rawQuery)) {
-      const tickets = await TriageTicket.find({ mobileNumber: rawQuery }).sort({
-        createdAt: -1,
-      });
-
-      if (tickets.length === 0) {
-        return next(
-          createHttpError(
-            'No triage tickets found for the provided mobile number',
-            404
-          )
-        );
-      }
-
-      const sanitized = await enrichPublicTickets(tickets);
-
-      return res.status(200).json({
-        success: true,
-        data: {
-          searchType: 'mobileNumber',
-          matchedMobile: rawQuery,
-          ticket: sanitized[0],
-          tickets: sanitized,
-        },
-      });
-    }
-
-    return next(
-      createHttpError(
-        'Enter a valid Triage Ticket ID or 10-digit Sri Lankan mobile number starting with 0',
-        400
-      )
-    );
+    return res.status(200).json({
+      success: true,
+      data: {
+        ticket: sanitizedTicket,
+        tickets: [sanitizedTicket],
+      },
+    });
   } catch (error) {
     return next(error);
   }
@@ -370,14 +360,10 @@ const getMyTriageTickets = async (req, res, next) => {
     const matchConditions = [{ convertedPatientId: req.user._id }];
 
     if (req.user.mobileNumber && SRI_LANKAN_PHONE_REGEX.test(req.user.mobileNumber)) {
-      matchConditions.push({ mobileNumber: req.user.mobileNumber });
-    } else if (req.user.email) {
-      const emailPhoneMatch = req.user.email.match(
-        /^(0\d{9})@patient\.realitycare\.lk$/
-      );
-      if (emailPhoneMatch) {
-        matchConditions.push({ mobileNumber: emailPhoneMatch[1] });
-      }
+      matchConditions.push({
+        convertedPatientId: null,
+        mobileNumber: req.user.mobileNumber,
+      });
     }
 
     const docs = await TriageTicket.find({ $or: matchConditions })
@@ -451,10 +437,9 @@ const getAllTriageTickets = async (_req, res, next) => {
 };
 
 /**
- * Approves a Pending triage ticket, automatically provisions a `Patient` account
- * in the `User` collection if one does not already exist for the generated email
- * (`<mobileNumber>@patient.realitycare.lk`), links `convertedPatientId`, and returns
- * both the updated ticket and the patient profile.
+ * Approves a Pending triage ticket, links or provisions a `Patient` account
+ * with a cryptographically random temporary password (`mustResetPassword = true`),
+ * links `convertedPatientId`, and queues an Unassigned appointment.
  *
  * @route   PATCH /api/triage/:id/approve
  * @access  Private (Admin only)
@@ -476,6 +461,10 @@ const approveTriageTicket = async (req, res, next) => {
       );
     }
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return next(createHttpError('Invalid triage ticket identifier', 400));
+    }
+
     const ticket = await TriageTicket.findById(req.params.id);
     if (!ticket) {
       return next(createHttpError('Triage ticket not found', 404));
@@ -490,28 +479,31 @@ const approveTriageTicket = async (req, res, next) => {
       );
     }
 
-    const generatedEmail = `${ticket.mobileNumber}@patient.realitycare.lk`.toLowerCase();
     let patientUser = null;
     if (ticket.convertedPatientId) {
       patientUser = await User.findById(ticket.convertedPatientId);
     }
     if (!patientUser) {
       patientUser = await User.findOne({
-        $or: [{ mobileNumber: ticket.mobileNumber }, { email: generatedEmail }],
+        mobileNumber: ticket.mobileNumber,
+        role: 'Patient',
       });
     }
     let accountCreated = false;
 
     if (!patientUser) {
+      const randomToken = crypto.randomBytes(8).toString('hex');
+      const temporaryPassword = crypto.randomBytes(24).toString('base64url');
       patientUser = await User.create({
         name: ticket.patientName,
-        email: generatedEmail,
-        password: 'Password@123',
+        email: `patient-${randomToken}@pending.realitycare.local`,
+        password: temporaryPassword,
         role: 'Patient',
         mobileNumber: ticket.mobileNumber,
         homeAddress: ticket.homeAddress,
         currentRegion: '',
         isActive: true,
+        mustResetPassword: true,
       });
       accountCreated = true;
     }
@@ -602,6 +594,10 @@ const rejectTriageTicket = async (req, res, next) => {
           503
         )
       );
+    }
+
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return next(createHttpError('Invalid triage ticket identifier', 400));
     }
 
     const ticket = await TriageTicket.findById(req.params.id);

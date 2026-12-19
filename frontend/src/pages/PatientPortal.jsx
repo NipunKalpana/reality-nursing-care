@@ -35,8 +35,13 @@ import DocumentPreviewModal from '../components/DocumentPreviewModal';
 
 const SRI_LANKAN_PHONE_REGEX = /^0\d{9}$/;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png']);
-const ALLOWED_EXTENSIONS = /\.(jpe?g|png)$/i;
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
 
 const STATUS_BADGE_STYLES = {
   Unassigned: 'bg-amber-100 text-amber-800',
@@ -56,8 +61,7 @@ const derivePatientMobile = (user) => {
   if (user?.mobileNumber && SRI_LANKAN_PHONE_REGEX.test(user.mobileNumber)) {
     return user.mobileNumber;
   }
-  const emailMatch = (user?.email || '').match(/^(0\d{9})@patient\.realitycare\.lk$/);
-  return emailMatch ? emailMatch[1] : '';
+  return '';
 };
 
 const getTicketRootId = (ticket) => {

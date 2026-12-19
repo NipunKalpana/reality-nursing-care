@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const mongoose = require('mongoose');
 const NurseApplication = require('../models/NurseApplication');
 const { EMAIL_REGEX, SRI_LANKAN_PHONE_REGEX } = NurseApplication;
@@ -10,8 +9,7 @@ const {
 } = require('../middleware/uploadMiddleware');
 const { createUniqueNurseInviteCode } = require('../utils/nurseInviteHelper');
 const { sendNurseInviteEmail, sendOtpEmail } = require('../utils/emailService');
-
-const OTP_EXPIRY_MS = 10 * 60 * 1000;
+const { issueOtpRecord, verifyOtpRecord } = require('../utils/otpHelper');
 
 const createHttpError = (message, statusCode) => {
   const error = new Error(message);
@@ -20,11 +18,6 @@ const createHttpError = (message, statusCode) => {
 };
 
 const isDatabaseConnected = () => mongoose.connection.readyState === 1;
-
-const generateSixDigitOtp = () => crypto.randomInt(100000, 1000000).toString();
-
-const hashOtpCode = (otpCode) =>
-  crypto.createHash('sha256').update(String(otpCode || '').trim()).digest('hex');
 
 /**
  * Ensures the applicant email is not already tied to a pending/approved
@@ -59,55 +52,6 @@ const ensureApplicationEmailEligible = async (normalizedEmail) => {
       409
     );
   }
-};
-
-/**
- * Verifies a 6-digit OTP code for the nurse-application verification flow.
- *
- * @async
- * @param {string} normalizedEmail - Lowercased, trimmed applicant email.
- * @param {string} otp - Submitted 6-digit OTP code.
- * @returns {Promise<import('mongoose').Document>} Matching OTP verification document.
- */
-const verifyApplicationOtp = async (normalizedEmail, otp) => {
-  const cleanOtp = String(otp || '').trim();
-  if (!/^\d{6}$/.test(cleanOtp)) {
-    throw createHttpError('Please enter a valid 6-digit verification code', 400);
-  }
-
-  const record = await OtpVerification.findOne({
-    email: normalizedEmail,
-    purpose: 'nurse-application',
-  }).sort({ createdAt: -1 });
-
-  if (!record) {
-    throw createHttpError(
-      'Verification code not found or expired. Please request a new code.',
-      400
-    );
-  }
-
-  if (new Date(record.expiresAt).getTime() <= Date.now()) {
-    await OtpVerification.deleteOne({ _id: record._id }).catch(() => {});
-    throw createHttpError(
-      'Verification code has expired. Please request a new code.',
-      400
-    );
-  }
-
-  const submittedHashBuf = Buffer.from(hashOtpCode(cleanOtp), 'utf8');
-  const storedHashBuf = Buffer.from(record.otpHash, 'utf8');
-  if (
-    submittedHashBuf.length !== storedHashBuf.length ||
-    !crypto.timingSafeEqual(submittedHashBuf, storedHashBuf)
-  ) {
-    throw createHttpError(
-      'Invalid verification code. Please check and try again.',
-      401
-    );
-  }
-
-  return record;
 };
 
 const getUploadedFiles = (req) => {
@@ -170,18 +114,10 @@ const sendNurseApplicationOtp = async (req, res, next) => {
 
     await ensureApplicationEmailEligible(normalizedEmail);
 
-    await OtpVerification.deleteMany({
+    const otpCode = await issueOtpRecord({
       email: normalizedEmail,
-      purpose: 'nurse-application',
-    });
-
-    const otpCode = generateSixDigitOtp();
-    await OtpVerification.create({
-      email: normalizedEmail,
-      otpHash: hashOtpCode(otpCode),
       purpose: 'nurse-application',
       role: 'Nurse',
-      expiresAt: new Date(Date.now() + OTP_EXPIRY_MS),
     });
 
     const emailResult = await sendOtpEmail(
@@ -300,7 +236,12 @@ const submitNurseApplication = async (req, res, next) => {
     }
 
     await ensureApplicationEmailEligible(normalizedEmail);
-    await verifyApplicationOtp(normalizedEmail, otp);
+    await verifyOtpRecord({
+      email: normalizedEmail,
+      otp,
+      purpose: 'nurse-application',
+      role: 'Nurse',
+    });
 
     const certificateUrls = uploadedFiles
       .map(resolveUploadedFileUrl)

@@ -13,6 +13,7 @@ const {
   uploadWoundPhoto,
   uploadPaymentSlip,
 } = require('../middleware/uploadMiddleware');
+const { publicTriageLookupLimiter } = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
 
@@ -20,8 +21,13 @@ const router = express.Router();
  * Public Patient Triage, Status Lookup & Admin Approval Routes
  * Base Path: /api/triage
  */
-router.get('/status', checkTriageStatus);
-router.post('/public-payment-slip', uploadPaymentSlip, submitPublicPaymentSlip);
+router.get('/status', publicTriageLookupLimiter, checkTriageStatus);
+router.post(
+  '/public-payment-slip',
+  publicTriageLookupLimiter,
+  uploadPaymentSlip,
+  submitPublicPaymentSlip
+);
 router.get('/my', protect, authorizeRoles('Patient'), getMyTriageTickets);
 router.post('/', uploadWoundPhoto, submitTriageRequest);
 router.get('/', protect, authorizeRoles('Admin'), getAllTriageTickets);
