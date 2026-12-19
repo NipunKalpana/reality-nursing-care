@@ -437,7 +437,7 @@ const sendRegistrationOtp = async (req, res, next) => {
       },
     });
 
-    await sendOtpEmail(
+    const emailResult = await sendOtpEmail(
       userPayload.email,
       userPayload.name,
       otpCode,
@@ -446,11 +446,14 @@ const sendRegistrationOtp = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: `A 6-digit verification code has been sent to ${userPayload.email}.`,
+      message: emailResult.sent
+        ? `A 6-digit verification code has been sent to ${userPayload.email}.`
+        : `Verification code generated for ${userPayload.email}. Email delivery fell back to server console logs.`,
       data: {
         requiresOtp: true,
         email: userPayload.email,
         role,
+        emailSent: Boolean(emailResult.sent),
       },
     });
   } catch (error) {
@@ -576,7 +579,7 @@ const loginUser = async (req, res, next) => {
       );
     }
 
-    const { email, password, expectedRole } = req.body;
+    const { email, password, expectedRole } = req.body || {};
 
     if (!email || !password) {
       return next(createHttpError('Please provide both email and password', 400));
@@ -627,7 +630,7 @@ const loginUser = async (req, res, next) => {
       role: user.role,
     });
 
-    await sendOtpEmail(
+    const emailResult = await sendOtpEmail(
       user.email,
       user.name,
       otpCode,
@@ -636,11 +639,14 @@ const loginUser = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: `A 6-digit 2FA verification code has been sent to ${user.email}.`,
+      message: emailResult.sent
+        ? `A 6-digit 2FA verification code has been sent to ${user.email}.`
+        : `2FA verification code generated for ${user.email}. Email delivery fell back to server console logs.`,
       data: {
         requiresOtp: true,
         email: user.email,
         role: user.role,
+        emailSent: Boolean(emailResult.sent),
       },
     });
   } catch (error) {
@@ -800,14 +806,22 @@ const sendForgotPasswordOtp = async (req, res, next) => {
       role: user.role,
     });
 
-    await sendOtpEmail(user.email, user.name, otpCode, 'Password Reset');
+    const emailResult = await sendOtpEmail(
+      user.email,
+      user.name,
+      otpCode,
+      'Password Reset'
+    );
 
     return res.status(200).json({
       success: true,
-      message: `A 6-digit password reset code has been sent to ${user.email}.`,
+      message: emailResult.sent
+        ? `A 6-digit password reset code has been sent to ${user.email}.`
+        : `Password reset code generated for ${user.email}. Email delivery fell back to server console logs.`,
       data: {
         email: user.email,
         role: user.role,
+        emailSent: Boolean(emailResult.sent),
       },
     });
   } catch (error) {

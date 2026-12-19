@@ -28,7 +28,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { getApiErrorMessage } from '../api/axiosClient';
 import DocumentPreviewModal from '../components/DocumentPreviewModal';
 import { getRoleDashboardPath, useAuth } from '../context/AuthContext';
 
@@ -362,6 +362,8 @@ export default function Login() {
             result.message ||
               `Enter the 6-digit verification code sent to ${result.email} to complete registration.`
           );
+        } else if (result?.role) {
+          navigate(getRoleDashboardPath(result.role), { replace: true });
         }
       }
     } catch (error) {
@@ -369,7 +371,7 @@ export default function Login() {
         mode === 'login'
           ? 'Unable to sign in. Please verify your credentials and try again.'
           : 'Unable to complete registration. Please check your details and try again.';
-      setApiError(error.response?.data?.message || fallbackMessage);
+      setApiError(getApiErrorMessage(error, fallbackMessage));
     } finally {
       setIsSubmitting(false);
     }
@@ -410,8 +412,10 @@ export default function Login() {
       navigate(getRoleDashboardPath(authenticatedUser.role), { replace: true });
     } catch (error) {
       setApiError(
-        error.response?.data?.message ||
+        getApiErrorMessage(
+          error,
           'Invalid or expired verification code. Please check and try again.'
+        )
       );
     } finally {
       setIsSubmitting(false);
@@ -443,7 +447,7 @@ export default function Login() {
       }
     } catch (error) {
       setApiError(
-        error.response?.data?.message || 'Unable to resend verification code right now.'
+        getApiErrorMessage(error, 'Unable to resend verification code right now.')
       );
     } finally {
       setResendingOtp(false);
@@ -481,8 +485,10 @@ export default function Login() {
       );
     } catch (error) {
       setApiError(
-        error.response?.data?.message ||
+        getApiErrorMessage(
+          error,
           'Unable to send password reset code for this portal.'
+        )
       );
     } finally {
       setIsSubmitting(false);
@@ -527,8 +533,10 @@ export default function Login() {
       );
     } catch (error) {
       setApiError(
-        error.response?.data?.message ||
+        getApiErrorMessage(
+          error,
           'Unable to reset password. Check your OTP and try again.'
+        )
       );
     } finally {
       setIsSubmitting(false);
@@ -697,8 +705,10 @@ export default function Login() {
       setRecruitStep('otp');
     } catch (error) {
       setRecruitError(
-        error.response?.data?.message ||
+        getApiErrorMessage(
+          error,
           'Unable to send verification OTP. Please check your details and try again.'
+        )
       );
     } finally {
       setSubmittingRecruit(false);
@@ -718,8 +728,7 @@ export default function Login() {
       );
     } catch (error) {
       setRecruitError(
-        error.response?.data?.message ||
-          'Unable to resend verification code right now.'
+        getApiErrorMessage(error, 'Unable to resend verification code right now.')
       );
     } finally {
       setResendingRecruitOtp(false);
@@ -762,8 +771,10 @@ export default function Login() {
       );
     } catch (error) {
       setRecruitError(
-        error.response?.data?.message ||
+        getApiErrorMessage(
+          error,
           'Unable to submit nursing application. Please check your verification code and try again.'
+        )
       );
     } finally {
       setSubmittingRecruit(false);

@@ -184,7 +184,7 @@ const sendNurseApplicationOtp = async (req, res, next) => {
       expiresAt: new Date(Date.now() + OTP_EXPIRY_MS),
     });
 
-    await sendOtpEmail(
+    const emailResult = await sendOtpEmail(
       normalizedEmail,
       cleanFullName,
       otpCode,
@@ -193,10 +193,13 @@ const sendNurseApplicationOtp = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: `A 6-digit verification code has been sent to ${normalizedEmail}.`,
+      message: emailResult.sent
+        ? `A 6-digit verification code has been sent to ${normalizedEmail}.`
+        : `Verification code generated for ${normalizedEmail}. Email delivery fell back to server console logs.`,
       data: {
         requiresOtp: true,
         email: normalizedEmail,
+        emailSent: Boolean(emailResult.sent),
       },
     });
   } catch (error) {

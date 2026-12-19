@@ -1,6 +1,9 @@
 const nodemailer = require('nodemailer');
 
 const DEFAULT_SENDER_NAME = 'Reality Nursing Care Center';
+const DEFAULT_SENDER_EMAIL = 'noreply@realitynursingcare.tech';
+const HTTPS_API_TIMEOUT_MS = 8000;
+const SMTP_HARD_TIMEOUT_MS = 5500;
 
 /**
  * Escapes HTML special characters for safe interpolation in transactional email templates.
@@ -17,13 +20,17 @@ const escapeHtml = (value) =>
     .replace(/'/g, '&#39;');
 
 /**
- * Resolves the formatted SMTP From header, defaulting sender name to
- * "Reality Nursing Care Center".
+ * Resolves the formatted From header, prioritizing EMAIL_FROM, then SMTP_FROM,
+ * then SMTP_USER, defaulting sender name to "Reality Nursing Care Center".
  *
  * @returns {string} Formatted email From string.
  */
 const resolveFromAddress = () => {
-  const configuredFrom = (process.env.SMTP_FROM || '').trim();
+  const configuredFrom = (
+    process.env.EMAIL_FROM ||
+    process.env.SMTP_FROM ||
+    ''
+  ).trim();
   if (configuredFrom) {
     if (configuredFrom.includes('<') && configuredFrom.includes('>')) {
       return configuredFrom;
@@ -36,7 +43,42 @@ const resolveFromAddress = () => {
     return `${DEFAULT_SENDER_NAME} <${smtpUser}>`;
   }
 
-  return `${DEFAULT_SENDER_NAME} <noreply@realitynursingcare.tech>`;
+  return `${DEFAULT_SENDER_NAME} <${DEFAULT_SENDER_EMAIL}>`;
+};
+
+/**
+ * Splits a formatted "Display Name <email@domain>" string into name and email parts.
+ *
+ * @param {string} formattedFrom - Formatted From header.
+ * @returns {{ name: string, email: string }} Parsed sender object.
+ */
+const parseFromAddress = (formattedFrom) => {
+  const match = String(formattedFrom || '').match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^["']|["']$/g, '') || DEFAULT_SENDER_NAME,
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: DEFAULT_SENDER_NAME,
+    email: String(formattedFrom || DEFAULT_SENDER_EMAIL).trim(),
+  };
+};
+
+/**
+ * Checks whether an HTTPS email API (Resend or Brevo) is configured.
+ *
+ * @returns {'resend'|'brevo'|null} Active HTTPS email provider or null.
+ */
+const getHttpsEmailProvider = () => {
+  if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim()) {
+    return 'resend';
+  }
+  if (process.env.BREVO_API_KEY && process.env.BREVO_API_KEY.trim()) {
+    return 'brevo';
+  }
+  return null;
 };
 
 /**
@@ -53,7 +95,24 @@ const isSmtpConfigured = () =>
   );
 
 /**
- * Creates a configured Nodemailer transporter using environment SMTP credentials.
+ * Checks whether any email delivery transport (HTTPS API or SMTP) is configured.
+ *
+ * @returns {boolean} True if at least one transport is configured.
+ */
+const isEmailConfigured = () =>
+  Boolean(getHttpsEmailProvider() || isSmtpConfigured());
+
+/**
+ * Returns the active email transport mode without exposing secrets.
+ *
+ * @returns {'resend'|'brevo'|'smtp'|'console-fallback'} Active provider identifier.
+ */
+const getEmailProviderStatus = () =>
+  getHttpsEmailProvider() || (isSmtpConfigured() ? 'smtp' : 'console-fallback');
+
+/**
+ * Creates a configured Nodemailer transporter using environment SMTP credentials
+ * with short timeouts so blocked SMTP ports never stall API requests.
  *
  * @returns {import('nodemailer').Transporter|null} Configured transporter or null when unconfigured.
  */
@@ -73,9 +132,9 @@ const createTransporter = () => {
       user: process.env.SMTP_USER.trim(),
       pass: process.env.SMTP_PASS,
     },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000,
+    connectionTimeout: 4000,
+    greetingTimeout: 4000,
+    socketTimeout: 5000,
   });
 };
 
@@ -134,8 +193,85 @@ const buildBrandedEmailHtml = ({ preheader, badge, heading, bodyHtml }) => `
 `;
 
 /**
- * Dispatches an email through the configured `.tech` SMTP server, falling back
- * gracefully to console logging when SMTP credentials are absent or unreachable.
+ * Dispatches transactional email via Resend HTTPS API (port 443).
+ *
+ * @async
+ * @param {object} params - Email parameters.
+ * @returns {Promise<{ sent: boolean, fallback: boolean, provider: string, messageId?: string, error?: string }>}
+ */
+const sendViaResend = async ({ from, to, subject, html, text }) => {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject,
+      html,
+      text,
+    }),
+    signal: AbortSignal.timeout(HTTPS_API_TIMEOUT_MS),
+  });
+
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(body.message || body.error || `Resend API HTTP ${response.status}`);
+  }
+
+  return {
+    sent: true,
+    fallback: false,
+    provider: 'resend',
+    messageId: body.id,
+  };
+};
+
+/**
+ * Dispatches transactional email via Brevo HTTPS API (port 443).
+ *
+ * @async
+ * @param {object} params - Email parameters.
+ * @returns {Promise<{ sent: boolean, fallback: boolean, provider: string, messageId?: string, error?: string }>}
+ */
+const sendViaBrevo = async ({ from, to, subject, html, text }) => {
+  const sender = parseFromAddress(from);
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': process.env.BREVO_API_KEY.trim(),
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    }),
+    signal: AbortSignal.timeout(HTTPS_API_TIMEOUT_MS),
+  });
+
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(body.message || body.code || `Brevo API HTTP ${response.status}`);
+  }
+
+  return {
+    sent: true,
+    fallback: false,
+    provider: 'brevo',
+    messageId: body.messageId,
+  };
+};
+
+/**
+ * Dispatches an email using HTTPS Email API (Resend or Brevo over port 443) when
+ * configured, or Nodemailer SMTP with a strict timeout guard, falling back gracefully
+ * to console logging so email failures never crash or block auth/onboarding flows.
  *
  * @async
  * @param {object} params - Dispatch payload.
@@ -144,40 +280,103 @@ const buildBrandedEmailHtml = ({ preheader, badge, heading, bodyHtml }) => `
  * @param {string} params.html - HTML email body.
  * @param {string} params.text - Plaintext fallback body.
  * @param {string} params.devFallbackSummary - Console fallback log summary.
- * @returns {Promise<{ sent: boolean, fallback: boolean, messageId?: string, error?: string }>}
+ * @returns {Promise<{ sent: boolean, fallback: boolean, provider?: string, messageId?: string, error?: string }>}
  */
 const dispatchEmail = async ({ to, subject, html, text, devFallbackSummary }) => {
-  const transporter = createTransporter();
+  const from = resolveFromAddress();
+  const httpsProvider = getHttpsEmailProvider();
+
+  if (httpsProvider) {
+    try {
+      if (httpsProvider === 'resend') {
+        return await sendViaResend({ from, to, subject, html, text });
+      }
+      return await sendViaBrevo({ from, to, subject, html, text });
+    } catch (error) {
+      console.warn(
+        `[EmailService] ${httpsProvider.toUpperCase()} HTTPS delivery failed for ${to} (${subject}): ${error.message}. Console fallback: ${devFallbackSummary}`
+      );
+      return {
+        sent: false,
+        fallback: true,
+        provider: httpsProvider,
+        error: error.message,
+      };
+    }
+  }
+
+  let transporter = null;
+  try {
+    transporter = createTransporter();
+  } catch (error) {
+    console.warn(
+      `[EmailService] SMTP transport initialization failed: ${error.message}. Console fallback for ${to} (${subject}): ${devFallbackSummary}`
+    );
+    return {
+      sent: false,
+      fallback: true,
+      provider: 'smtp',
+      error: error.message,
+    };
+  }
 
   if (!transporter) {
     console.warn(
-      `[EmailService] SMTP not configured. Console fallback for ${to} (${subject}): ${devFallbackSummary}`
+      `[EmailService] No email transport configured. Console fallback for ${to} (${subject}): ${devFallbackSummary}`
     );
-    return { sent: false, fallback: true };
+    return { sent: false, fallback: true, provider: 'console-fallback' };
   }
 
+  let timerId = null;
   try {
-    const info = await transporter.sendMail({
-      from: resolveFromAddress(),
+    const sendPromise = transporter.sendMail({
+      from,
       to,
       subject,
       text,
       html,
     });
+    // Prevent unhandled rejections if the timeout race resolves first
+    sendPromise.catch(() => {});
+
+    const timeoutPromise = new Promise((_, reject) => {
+      timerId = setTimeout(() => {
+        reject(
+          new Error(
+            `SMTP delivery timed out after ${SMTP_HARD_TIMEOUT_MS}ms (outbound SMTP ports 465/587 may be blocked)`
+          )
+        );
+      }, SMTP_HARD_TIMEOUT_MS);
+    });
+
+    const info = await Promise.race([sendPromise, timeoutPromise]);
     return {
       sent: true,
       fallback: false,
+      provider: 'smtp',
       messageId: info.messageId,
     };
   } catch (error) {
     console.warn(
-      `[EmailService] Failed to send email to ${to} (${subject}): ${error.message}. Fallback summary: ${devFallbackSummary}`
+      `[EmailService] SMTP delivery failed for ${to} (${subject}): ${error.message}. Console fallback: ${devFallbackSummary}`
     );
     return {
       sent: false,
       fallback: true,
+      provider: 'smtp',
       error: error.message,
     };
+  } finally {
+    if (timerId) {
+      clearTimeout(timerId);
+    }
+    if (typeof transporter.close === 'function') {
+      try {
+        transporter.close();
+      } catch {
+        // Ignore transporter cleanup errors
+      }
+    }
   }
 };
 
@@ -322,4 +521,6 @@ module.exports = {
   sendNurseInviteEmail,
   sendOtpEmail,
   isSmtpConfigured,
+  isEmailConfigured,
+  getEmailProviderStatus,
 };

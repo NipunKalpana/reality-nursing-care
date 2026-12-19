@@ -15,24 +15,98 @@ const billingRoutes = require('./routes/billingRoutes');
 const nurseApplicationRoutes = require('./routes/nurseApplicationRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
+const { getEmailProviderStatus } = require('./utils/emailService');
 
 // Load environment configuration from backend/.env
 dotenv.config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://realitynursingcare.live',
+  'https://www.realitynursingcare.live',
+];
+
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^http:\/\/localhost:\d+$/i,
+  /^http:\/\/127\.0\.0\.1:\d+$/i,
+  /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
+];
+
+/**
+ * Builds the normalized set of explicitly allowed CORS origins from environment
+ * variables (`CLIENT_URL`, `CORS_ORIGINS`) and production domain defaults.
+ *
+ * @returns {Set<string>} Normalized origin strings without trailing slashes.
+ */
+const buildAllowedOriginsSet = () => {
+  const rawOrigins = [
+    ...DEFAULT_ALLOWED_ORIGINS,
+    ...(process.env.CLIENT_URL || '').split(','),
+    ...(process.env.CORS_ORIGINS || '').split(','),
+  ];
+
+  const allowed = new Set();
+  for (const entry of rawOrigins) {
+    const cleaned = String(entry || '')
+      .trim()
+      .replace(/\/+$/, '');
+    if (!cleaned) continue;
+    allowed.add(cleaned);
+
+    // Allow www.<domain> automatically when an https apex domain is configured
+    const apexMatch = cleaned.match(/^(https:\/\/)(?!www\.)([^/]+)$/i);
+    if (apexMatch) {
+      allowed.add(`${apexMatch[1]}www.${apexMatch[2]}`);
+    }
+  }
+
+  return allowed;
+};
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+    const allowedOrigins = buildAllowedOriginsSet();
+
+    if (
+      allowedOrigins.has(normalizedOrigin) ||
+      ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(normalizedOrigin))
+    ) {
+      return callback(null, true);
+    }
+
+    console.warn(`[CORS] Blocked request from origin: ${origin}`);
+    return callback(new Error(`CORS policy blocked origin: ${origin}`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
 // Core middleware
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL || [/^http:\/\/localhost:\d+$/, /^http:\/\/127\.0\.0\.1:\d+$/],
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Static file serving for uploaded clinical documents and profile assets
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+/**
+ * Root status route for platform health probes.
+ */
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Reality Nursing Care Center API is operational',
+    healthCheck: '/api/health',
+  });
+});
 
 /**
  * Health check endpoint verifying API availability and MongoDB connection state.
@@ -49,6 +123,7 @@ app.get('/api/health', (_req, res) => {
     success: true,
     message: 'Reality Nursing Care Center API is operational',
     database: dbStates[mongoose.connection.readyState] || 'unknown',
+    emailProvider: getEmailProviderStatus(),
     timestamp: new Date().toISOString(),
   });
 });

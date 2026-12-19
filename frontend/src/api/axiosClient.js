@@ -7,17 +7,55 @@ export const STORAGE_KEYS = {
 
 export const AUTH_UNAUTHORIZED_EVENT = 'rnc:unauthorized';
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const rawApiBaseUrl = (
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  'http://localhost:5000/api'
+).trim();
 
-export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+const normalizedApiOrigin =
+  rawApiBaseUrl.replace(/\/+$/, '').replace(/(\/api)+$/i, '') ||
+  'http://localhost:5000';
+
+export const API_ORIGIN = normalizedApiOrigin;
+export const API_BASE_URL = `${normalizedApiOrigin}/api`;
+
+/**
+ * Extracts a clear, user-facing error message from an Axios failure,
+ * distinguishing network/CORS/timeout issues from backend JSON error responses.
+ *
+ * @param {unknown} error - Caught error instance.
+ * @param {string} fallbackMessage - Default message when no specific error is available.
+ * @returns {string} Human-readable error message.
+ */
+export const getApiErrorMessage = (error, fallbackMessage) => {
+  if (!error) return fallbackMessage;
+
+  if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')) {
+    return 'The server is taking too long to respond (it may be waking up). Please wait a few seconds and try again.';
+  }
+
+  if (!error.response) {
+    return 'Unable to reach the backend server. Please check your connection or API/CORS configuration and try again.';
+  }
+
+  if (typeof error.response.data?.message === 'string' && error.response.data.message.trim()) {
+    return error.response.data.message;
+  }
+
+  if (error.response.status === 404) {
+    return 'Requested API endpoint was not found (404). Please verify the configured backend API URL.';
+  }
+
+  return fallbackMessage;
+};
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 45000,
 });
 
 /**
