@@ -7,7 +7,6 @@ import {
   ClipboardList,
   Clock,
   CreditCard,
-  HeartPulse,
   KeyRound,
   LogOut,
   Menu,
@@ -18,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import BrandLogo from '../components/BrandLogo';
 
 export const ADMIN_TABS = [
   {
@@ -115,12 +115,12 @@ export default function AdminLayout({
         {/* Brand Block */}
         <div className="flex items-center justify-between border-b border-slate-800 px-6 py-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm">
-              <HeartPulse className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1 shadow-sm">
+              <BrandLogo sizeClass="h-8 w-8" />
             </div>
             <div>
               <p className="text-sm font-bold leading-tight text-white">
-                Reality Nursing
+                Reality Nursing Care Center
               </p>
               <p className="text-[11px] font-medium text-primary-300">
                 Admin Command Center

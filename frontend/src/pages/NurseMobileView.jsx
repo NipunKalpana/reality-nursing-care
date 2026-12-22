@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import axiosClient, { API_ORIGIN } from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
+import BrandLogo from '../components/BrandLogo';
 import WoundHealingChart from '../components/WoundHealingChart';
 
 export const OFFLINE_WOUND_QUEUE_KEY = 'reality_offline_wound_queue';
@@ -650,19 +651,23 @@ export default function NurseMobileView() {
         {/* Sticky Mobile Clinical Header */}
         <header className="bg-gradient-to-r from-primary-700 to-primary-600 text-white px-4 pt-4 pb-3.5 shadow-sm">
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-100">
-                <Stethoscope className="h-3.5 w-3.5" />
-                Nurse Field Portal
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 shadow-sm">
+                <BrandLogo sizeClass="h-8 w-8" />
               </div>
-              <h1 className="mt-0.5 text-base font-bold truncate">
-                {user?.name || 'Registered Nurse'}
-              </h1>
-              <p className="text-[11px] text-primary-100 flex items-center gap-1">
-                <BadgeCheck className="h-3.5 w-3.5 shrink-0" />
-                {user?.registrationNumber || 'SLNC-RN'} •{' '}
-                {user?.currentRegion || 'Active Duty'}
-              </p>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-primary-100 truncate">
+                  Reality Nursing Care Center • Nurse
+                </div>
+                <h1 className="mt-0.5 text-base font-bold truncate">
+                  {user?.name || 'Registered Nurse'}
+                </h1>
+                <p className="text-[11px] text-primary-100 flex items-center gap-1">
+                  <BadgeCheck className="h-3.5 w-3.5 shrink-0" />
+                  {user?.registrationNumber || 'SLNC-RN'} •{' '}
+                  {user?.currentRegion || 'Active Duty'}
+                </p>
+              </div>
             </div>
 
             <button

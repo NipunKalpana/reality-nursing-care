@@ -10,7 +10,6 @@ import {
   Eye,
   FileCheck2,
   FileImage,
-  HeartPulse,
   Landmark,
   LineChart as LineChartIcon,
   Lock,
@@ -31,6 +30,7 @@ import axiosClient from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
 import WoundHealingChart from '../components/WoundHealingChart';
 import BankTransferModal from '../components/BankTransferModal';
+import BrandLogo from '../components/BrandLogo';
 import DocumentPreviewModal from '../components/DocumentPreviewModal';
 
 const SRI_LANKAN_PHONE_REGEX = /^0\d{9}$/;
@@ -385,9 +385,7 @@ export default function PatientPortal() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm">
-              <HeartPulse className="h-5 w-5" />
-            </div>
+            <BrandLogo sizeClass="h-10 w-10" />
             <div>
               <h1 className="text-base sm:text-lg font-bold text-slate-900">
                 Reality Nursing Care Center

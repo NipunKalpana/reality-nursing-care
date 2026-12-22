@@ -9,7 +9,6 @@ import {
   Eye,
   FileCheck2,
   FileImage,
-  HeartPulse,
   Landmark,
   Lock,
   MapPin,
@@ -26,6 +25,7 @@ import {
 } from 'lucide-react';
 import axiosClient from '../api/axiosClient';
 import BankTransferModal from '../components/BankTransferModal';
+import BrandLogo from '../components/BrandLogo';
 
 const SRI_LANKAN_PHONE_REGEX = /^0\d{9}$/;
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -278,17 +278,15 @@ export default function PublicTriage() {
       {/* Top Clinical Header */}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm">
-              <HeartPulse className="h-5 w-5" />
-            </div>
+          <Link to="/" className="flex items-center gap-3">
+            <BrandLogo sizeClass="h-10 w-10" />
             <div>
               <p className="text-sm font-bold text-slate-900">Reality Nursing Care Center</p>
               <p className="text-xs font-medium text-primary-700">
                 Public Patient Triage & Intake Gateway
               </p>
             </div>
-          </div>
+          </Link>
 
           <Link
             to="/login"
