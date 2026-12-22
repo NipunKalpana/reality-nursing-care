@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /triage
+Disallow: /admin
+Disallow: /nurse
+Disallow: /patient
+
+Sitemap: https://realitynursingcare.live/sitemap.xml
