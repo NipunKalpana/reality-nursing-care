@@ -215,3 +215,33 @@ Base URL: `http://localhost:5000/api` (`VITE_API_BASE_URL` fallback). Static fil
 2. **Documentation & Production Hygiene:**
    - Update [PROJECT_CONTEXT.md](file:///c:/Users/sayan/Downloads/SEM%2003%20GROUP%20PROJECT/SEM%2003%20GROUP%20PROJECT/reality-nursing-care-platform/PROJECT_CONTEXT.md) and [backend/.env.example](file:///c:/Users/sayan/Downloads/SEM%2003%20GROUP%20PROJECT/SEM%2003%20GROUP%20PROJECT/reality-nursing-care-platform/backend/.env.example) (add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` placeholders) if committing to Git.
    - Clean up sample upload files in `backend/uploads/` (`cert-*.png`, `wound-*.jpg`) before final submission, and ensure `.env` is excluded via `.gitignore` (and rotate any exposed secrets before public repo hosting).
+
+
+---
+
+## Final Production State & Update (Dec 2026)
+
+> **Non-Destructive Status Update:** Appended to preserve all historical architectural notes in Sections 1–6 above while documenting the live production configuration, completed modules, security hardening, SEO indexing, and collaborator handoff artifacts as of December 2026.
+
+### Production Deployment & Infrastructure
+- **Frontend Hosting (Vercel):** `https://realitynursingcare.live` (`www.realitynursingcare.live` and `*.vercel.app` previews supported; SPA routing handled via `frontend/vercel.json`).
+- **Backend Hosting (Render):** `https://reality-nursing-api.onrender.com/api` (Node.js + Express API, `trust proxy = 1`, MongoDB Atlas connected).
+- **Email Transport (`.tech` Domain):** `noreply@realitynursingcare.tech` configured for HTTPS Email APIs (`RESEND_API_KEY` / `BREVO_API_KEY` over port `443` to avoid Render Free Tier SMTP port `465`/`587` blocks) with Nodemailer SMTP (`5500` ms guard) and non-blocking console fallback.
+- **Media & Document Storage:** Cloudinary (`reality-nursing-care` folder, `5MB` per-file limit, strict `.jpg/.jpeg/.png/.webp` and `.pdf` validation) with automatic local `/uploads` fallback.
+
+### Completed Modules & Security Hardening Summary
+- **All Core Modules Operational:** Public Wound Triage & Nested Follow-Ups (`/triage`), Nurse Recruitment Application (2-step OTP + up to 5 certificates + Admin approve/auto-email `NRS-XXXX-XX`), Automated Booking & Nurse Assignment Grid (±60-min `409 Conflict` guard), Nurse Mobile Field View (`393x852`) with `localStorage` offline queue & Recharts wound healing charts, Inventory auto-deduction, Dynamic Billing, Bank Transfer slip verification, and `80mm` thermal POS receipts.
+- **Public UI & Branding Split:** Dedicated public landing page at `/` ([LandingPage.jsx](frontend/src/pages/LandingPage.jsx)) separated from the dedicated authentication portal at `/login` ([Login.jsx](frontend/src/pages/Login.jsx)), with custom `/favicon.png` branding via `<BrandLogo />` across all public and authenticated views.
+- **Security Hardening Applied:**
+  - Removed hardcoded default passwords and predictable patient email patterns; triage-approved patient profiles now generate `crypto.randomBytes` temporary passwords with `mustResetPassword: true`.
+  - Restricted `GET /api/triage/status` to require both `ticketId` and `mobileNumber` and return non-sensitive status fields only.
+  - Disabled `POST /api/auth/seed` when `NODE_ENV === 'production'`, simplified production `GET /api/health` to `{ status: "ok" }`, and enforced `HS256` JWT pinning.
+  - Added `helmet`, `express-rate-limit`, `express-mongo-sanitize`, `app.disable('x-powered-by')`, `1MB` JSON/URL-encoded caps, `res.vary('Origin')` cache-poisoning protection, strict IDOR/ownership checks, OTP CSPRNG + 60s resend cooldown + 5-attempt lockout, mass-assignment block on `/api/auth/register`, user-enumeration suppression on login/forgot-password, and SVG/HTML upload blocking.
+
+### Current SEO & Indexing Status
+- `/` and `/triage` are verified and indexed on Google Search Console (`google-site-verification` meta tag in `frontend/index.html`).
+- `frontend/public/robots.txt`, `frontend/public/sitemap.xml`, canonical link (`https://realitynursingcare.live/`), Open Graph tags, `/favicon.png` icons, and a semantic `<noscript>` crawler fallback block are active in production builds.
+
+### Collaborator Handoff & Protected Files
+- Created **[api_structure.md](./api_structure.md)** and **[README.md](./README.md)** at the repository root to guide collaborator work on `/about`, `/services`, `/contact`, responsive Header Toggle Menu, and 3-column Footer.
+- **Critical Files to Protect During PR Reviews:** `backend/` (all routes, controllers, models, middleware), `frontend/index.html`, `frontend/public/sitemap.xml`, `frontend/vercel.json`, `frontend/src/App.jsx`, `frontend/src/api/axiosClient.js`, and `frontend/src/context/AuthContext.jsx`.
