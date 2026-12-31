@@ -357,7 +357,7 @@ export default function BookingNurseGrid() {
             <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-white" />
             <div>
               <p className="text-sm font-bold uppercase tracking-wide">
-                409 Conflict — Double-Booking Blocked
+                409 Conflict: Double-Booking Blocked
               </p>
               <p className="mt-0.5 text-sm text-emergency-50">{conflictAlert}</p>
             </div>

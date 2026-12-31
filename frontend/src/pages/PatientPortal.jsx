@@ -1225,7 +1225,7 @@ export default function PatientPortal() {
         onClose={() => setPreviewSlipInvoice(null)}
         title={
           previewSlipInvoice
-            ? `Uploaded Payment Slip — ${previewSlipInvoice.invoiceNumber}`
+            ? `Uploaded Payment Slip: ${previewSlipInvoice.invoiceNumber}`
             : 'Uploaded Payment Slip'
         }
         subtitle={

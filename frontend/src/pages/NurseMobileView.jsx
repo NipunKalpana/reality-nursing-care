@@ -221,7 +221,7 @@ export default function NurseMobileView() {
         }
         setStatusBanner({
           type: 'offline',
-          message: 'Offline mode active — displaying cached assigned visits.',
+          message: 'Offline mode active: displaying cached assigned visits.',
         });
       } else {
         setErrorBanner(
@@ -925,7 +925,7 @@ export default function NurseMobileView() {
                                 type="button"
                                 onClick={() =>
                                   setPhotoPreviewModal({
-                                    title: `${visit.patientId?.name || 'Patient'} — ${
+                                    title: `${visit.patientId?.name || 'Patient'}: ${
                                       caseGroup.woundLabel
                                     }`,
                                     url: patientPhotoUrl,

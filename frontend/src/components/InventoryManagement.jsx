@@ -256,7 +256,7 @@ export default function InventoryManagement() {
             }`}
           >
             {kpiStats.lowStockCount > 0
-              ? 'Items at or below safety threshold limit — restock recommended'
+              ? 'Items at or below safety threshold limit (restock recommended)'
               : 'All stock levels are above safety thresholds'}
           </p>
         </div>

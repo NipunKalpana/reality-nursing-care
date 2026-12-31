@@ -615,7 +615,7 @@ export default function NurseInviteCodesPanel() {
               maxLength={150}
               value={assignedNote}
               onChange={(e) => setAssignedNote(e.target.value)}
-              placeholder="e.g., Nurse Kavindi — Colombo North"
+              placeholder="e.g., Nurse Kavindi (Colombo North)"
               className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-100"
             />
           </div>
@@ -758,7 +758,7 @@ export default function NurseInviteCodesPanel() {
                             </p>
                           </div>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-400">N/A</span>
                         )}
                       </td>
 
@@ -912,7 +912,7 @@ export default function NurseInviteCodesPanel() {
                       <td className="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">
                         {nurse.createdAt
                           ? new Date(nurse.createdAt).toLocaleDateString()
-                          : '—'}
+                          : 'N/A'}
                       </td>
 
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -1033,7 +1033,7 @@ export default function NurseInviteCodesPanel() {
         onClose={() => setPreviewState(null)}
         title={
           previewState?.app
-            ? `Qualification Certificates — ${previewState.app.fullName}`
+            ? `Qualification Certificates: ${previewState.app.fullName}`
             : 'Qualification Certificates'
         }
         subtitle={

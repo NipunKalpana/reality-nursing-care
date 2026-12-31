@@ -453,7 +453,7 @@ export default function NurseRecruitmentModal({ isOpen, onClose }) {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-700">
-                    Qualification Certificates (.PDF, .JPG, .PNG, .WEBP — max 5 files){' '}
+                    Qualification Certificates (.PDF, .JPG, .PNG, .WEBP, max 5 files){' '}
                     <span className="text-emergency-600">*</span>
                   </label>
                   <span className="text-[11px] font-semibold text-slate-500">

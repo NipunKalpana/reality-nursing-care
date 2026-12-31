@@ -547,7 +547,7 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
                 <h3 id="wound-preview-title" className="text-base font-bold text-slate-900">
-                  Wound Assessment Photo — {previewTicket.patientName}
+                  Wound Assessment Photo: {previewTicket.patientName}
                 </h3>
                 <p className="text-xs text-slate-500">
                   {previewTicket.mobileNumber} • Submitted{' '}

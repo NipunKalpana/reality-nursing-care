@@ -833,7 +833,7 @@ export default function BillingPosPanel() {
         onClose={() => setPreviewSlipInvoice(null)}
         title={
           previewSlipInvoice
-            ? `Bank Transfer Slip — ${previewSlipInvoice.invoiceNumber}`
+            ? `Bank Transfer Slip: ${previewSlipInvoice.invoiceNumber}`
             : 'Bank Transfer Slip'
         }
         subtitle={
