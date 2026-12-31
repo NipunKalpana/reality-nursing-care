@@ -245,3 +245,30 @@ Base URL: `http://localhost:5000/api` (`VITE_API_BASE_URL` fallback). Static fil
 ### Collaborator Handoff & Protected Files
 - Created **[api_structure.md](./api_structure.md)** and **[README.md](./README.md)** at the repository root to guide collaborator work on `/about`, `/services`, `/contact`, responsive Header Toggle Menu, and 3-column Footer.
 - **Critical Files to Protect During PR Reviews:** `backend/` (all routes, controllers, models, middleware), `frontend/index.html`, `frontend/public/sitemap.xml`, `frontend/vercel.json`, `frontend/src/App.jsx`, `frontend/src/api/axiosClient.js`, and `frontend/src/context/AuthContext.jsx`.
+
+---
+
+## v2.0.0 Public Website, Theme & Accessibility Release (Dec 2026)
+
+### Public Frontend Pages & Shared UI
+- **Public Routes (`frontend/src/App.jsx`):**
+  - `/` → `frontend/src/pages/LandingPage.jsx` (upgraded hero, "Why Families Choose Us", 3-card service preview, triage showcase, service areas strip, nurse recruitment card/modal)
+  - `/about` → `frontend/src/pages/AboutPage.jsx` (clinical story, 3-step care process, trust pillars, full Colombo/Boralesgamuwa service areas grid)
+  - `/services` → `frontend/src/pages/ServicesPage.jsx` (visual banners + 6 clinical service cards linking to `/triage` and WhatsApp)
+  - `/contact` → `frontend/src/pages/ContactPage.jsx` (WhatsApp `+94716694497`, `noreply@realitynursingcare.tech`, hours, coverage areas, dark-mode readable `1990 Suwa Seriya` emergency banner)
+  - Existing routes preserved intact: `/triage` (`PublicTriage.jsx`), `/login` (`Login.jsx`), `/patient` (`PatientPortal.jsx`), `/nurse` (`NurseMobileView.jsx`), `/admin` (`AdminDashboard.jsx`).
+- **Shared Components & Theme (`frontend/src/`):**
+  - `components/PublicNavbar.jsx`: Sticky responsive navbar with `<BrandLogo />` (logo-only on phones `< 640px` via `hidden sm:block` on brand text to prevent ellipsis truncation, full brand text on `sm:` and up), desktop text-only `Sign In` / `Create Account` buttons, theme toggle button, and `MobileHeroMenuToggle` hamburger menu inside the emerald/teal hero.
+  - `components/PublicFooter.jsx`: 3-column `v2.0.0` footer with 4-member attribution (`R.A.I. Rajapaksha`, `Nipun Kalpana Dissanayake`, `M.M.D.T. Bandara`, `V.R.A. Samaranayake`), compact Araliya Mawatha, Boralesgamuwa Google Maps `<iframe>` embed, direct `https://maps.app.goo.gl/VSF2PNc7Gn1oFsTk6` link, and dark-mode high-contrast `1990 Suwa Seriya` emergency box.
+  - `components/WhatsAppFloatButton.jsx`: Fixed bottom-right WhatsApp chat widget (`https://wa.me/94716694497`).
+  - `context/ThemeContext.jsx` & `frontend/tailwind.config.js`: Tailwind `darkMode: 'class'` toggle persisted in `localStorage` under `theme` (`'light'` | `'dark'`).
+  - `constants/clinicInfo.js`: Shared `SERVICE_AREAS` list.
+- **Public Image Assets & Copy Hygiene:**
+  - Local images in `frontend/public/images/`: `home-visit-hero.jpg` (eager hero), `about-clinic.jpg`, `wound-care.jpg`, `post-op-care.jpg`, `triage-support.jpg`, and `sterile-supplies.jpg`.
+  - All images carry descriptive natural English `alt` attributes and light/dark fallback text/background styling; all below-the-fold images include `loading="lazy"` and `decoding="async"`.
+  - Zero em-dashes (`—`) or en-dashes (`–`) anywhere in `frontend/src/`.
+
+### Sitemap, Security & Branch State
+- **SEO (`frontend/public/sitemap.xml`):** Updated to include `/`, `/triage`, `/about`, `/services`, and `/contact` while preserving `frontend/index.html` (`google-site-verification`, canonical link, OG tags, `<noscript>` fallback) and `frontend/vercel.json` SPA rewrites.
+- **Security Summary:** Confirmed `VITE_API_BASE_URL` / `VITE_API_URL` fallback, CORS `Vary: Origin`, `helmet`, `express-mongo-sanitize`, `express-rate-limit`, JWT `HS256` pinning, CSPRNG OTP with 60s resend cooldown and 5-attempt OTP lockout, and Resend/Brevo port 443 + SMTP/console email fallback.
+- **Git Branches:** `main` (auto-deployed to Vercel frontend & Render backend), `feat/public-pages` (v2.0.0 public website branch), and `v1.0.0-backup-main` (pre-v2.0.0 backup).

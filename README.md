@@ -1,10 +1,11 @@
-# Reality Nursing Care Center — Integrated Digital Clinical & Home Care Platform
+# Reality Nursing Care Center — Integrated Digital Clinical & Home Care Platform (v2.0.0)
 
 An integrated MERN-stack clinical operations, wound-care tracking, and home-visit nursing platform built for **Reality Nursing Care Center** (Boralesgamuwa & Colombo District, Sri Lanka).
 
 - **Live Production Website:** [https://realitynursingcare.live](https://realitynursingcare.live)
 - **Production Backend API:** `https://reality-nursing-api.onrender.com/api`
 - **API & Collaborator Specification:** [api_structure.md](./api_structure.md)
+- **Project Architecture & History:** [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md)
 
 ---
 
@@ -18,28 +19,33 @@ Home-visit wound care and community nursing services traditionally rely on fragm
 
 ## Core Features & Modules
 
-1. **Public Wound Triage Gateway & Nested Follow-Ups (`/triage`)**
+1. **Public Website Pages, Navigation & Theme System (v2.0.0)**
+   - Dedicated public pages for **Home** (`/` → `LandingPage.jsx`), **About Us** (`/about` → `AboutPage.jsx`), **Services** (`/services` → `ServicesPage.jsx`), **Contact** (`/contact` → `ContactPage.jsx`), **Public Triage** (`/triage` → `PublicTriage.jsx`), and isolated **Sign In / Registration** (`/login` → `Login.jsx`).
+   - Shared `PublicNavbar.jsx` (logo-only on phones `< 640px` to prevent truncated brand text, desktop text-only `Sign In` / `Create Account` buttons, and `MobileHeroMenuToggle` hamburger menu inside the hero), `PublicFooter.jsx` (`v2.0.0`, 3-column layout, 4-member credits, Araliya Mawatha Boralesgamuwa Google Maps `<iframe>` embed + direct map link), `WhatsAppFloatButton.jsx` (`+94716694497`), `ThemeContext.jsx` (`darkMode: 'class'` Light/Dark toggle persisted in `localStorage`), and `clinicInfo.js` (`SERVICE_AREAS`).
+   - Six optimized clinical images in `frontend/public/images/` (`home-visit-hero.jpg`, `about-clinic.jpg`, `wound-care.jpg`, `post-op-care.jpg`, `triage-support.jpg`, `sterile-supplies.jpg`) with descriptive `alt` text, `loading="lazy"` below the fold, `decoding="async"`, and light/dark fallback contrast; zero em-dashes or en-dashes in `frontend/src/`.
+
+2. **Public Wound Triage Gateway & Nested Follow-Ups (`/triage`)**
    - Unauthenticated emergency/home-care intake with optional wound photo upload (`.jpg`, `.jpeg`, `.png`, `.webp`, max `5MB`) and 15-minute SLA overdue flagging (`isOverdue`).
    - Nested follow-up wound cases (`parentCaseId` / `rootCaseId`) with automatic continuity-nurse suggestion on approval.
    - Secure public status lookup requiring both Triage Ticket ID and registered 10-digit Sri Lankan mobile number, plus public bank transfer slip upload.
 
-2. **Public Nurse Recruitment & Onboarding**
+3. **Public Nurse Recruitment & Onboarding**
    - Two-step Email OTP verification and multi-certificate upload (up to `5` `.pdf`/`.jpg`/`.png`/`.webp` files) directly from the public landing page (`/`).
    - Admin review table with certificate preview, one-click approval that generates a single-use `NRS-XXXX-XX` invite code and emails it to the applicant, and full nurse roster management (activate/suspend/delete).
 
-3. **Authentication, Portal Isolation & Hardened Security**
+4. **Authentication, Portal Isolation & Hardened Security**
    - Isolated **Patient**, **Nursing Officer**, and **Administrator** portals on `/login` enforcing `expectedRole` (`403` on cross-portal attempts) and `isActive` status checks.
-   - Mandatory 2FA Email OTP for registration, login, and password reset (`OtpVerification` 10-minute TTL, CSPRNG `crypto.randomInt`, SHA-256 hashing, 60-second resend cooldown, and 5-attempt lockout).
-   - `HS256` JWT algorithm pinning, `helmet`, `express-rate-limit`, `express-mongo-sanitize`, `Vary: Origin` CORS allowlisting, `1MB` JSON/URL-encoded body caps, strict extension + MIME validation (blocking `.svg`/`.html`), and a 10-minute frontend inactivity session guard.
+   - Mandatory 2FA Email OTP for registration, login, and password reset (`OtpVerification` 10-minute TTL, CSPRNG `crypto.randomInt`, SHA-256 hashing, 60-second resend cooldown, and 5-attempt OTP lockout).
+   - `HS256` JWT algorithm pinning, `helmet` security headers, `express-rate-limit`, `express-mongo-sanitize`, `Vary: Origin` CORS allowlisting, `1MB` JSON/URL-encoded body caps, strict extension + MIME validation (blocking `.svg`/`.html`), `VITE_API_BASE_URL` / `VITE_API_URL` fallback, `frontend/vercel.json` SPA rewrites, and a 10-minute frontend inactivity session guard.
 
-4. **Booking & Nurse Assignment Grid**
+5. **Booking & Nurse Assignment Grid**
    - Admin dispatch grid with workload counts, continuity-nurse pre-selection, and strict **±60-minute double-booking prevention** (`409 Conflict`).
 
-5. **Clinical Wound Progress Tracker, Nurse Mobile View & Offline Sync**
+6. **Clinical Wound Progress Tracker, Nurse Mobile View & Offline Sync**
    - Mobile-first (`393x852`) Nurse Field Portal (`/nurse`) for recording wound dimensions (`Surface Area = Length × Width`), clinical notes, wound photos, digital signatures, and consumables used.
    - `localStorage` offline queue (`reality_offline_wound_queue`) for areas with weak cellular connectivity, plus per-wound longitudinal Recharts healing charts and baseline reduction delta percentages.
 
-6. **Dynamic Billing, Inventory Auto-Deduction & 80mm POS Settlement**
+7. **Dynamic Billing, Inventory Auto-Deduction & 80mm POS Settlement**
    - Atomic `InventoryItem` stock decrement (with rollback on error) and automated itemized `Invoice` generation (`clinicServiceFee = baseServiceCharge + consumablesTotal`, `totalAmount = clinicServiceFee + nurseRouteCharge`).
    - Configurable clinic bank details, patient/public bank transfer slip upload, Admin `"Verify & Mark Paid"` locking (`isPaidLock`), and `@media print` `80mm` thermal POS receipts.
 
@@ -152,16 +158,22 @@ reality-nursing-care-live/
 │   ├── routes/                   # Express route modules under /api/*
 │   └── utils/                    # emailService.js, otpHelper.js, nurseInviteHelper.js
 └── frontend/
-    ├── index.html                # SEO meta, OG tags, verification, <noscript> fallback
+    ├── index.html                # SEO meta, OG tags, google-site-verification, <noscript> fallback
+    ├── tailwind.config.js        # darkMode: 'class', primary (#0D9488) & emergency (#DC2626) palette
     ├── vercel.json               # SPA rewrite rules for Vercel
-    ├── public/                   # favicon.png, robots.txt, sitemap.xml
+    ├── public/
+    │   ├── favicon.png
+    │   ├── robots.txt
+    │   ├── sitemap.xml           # Lists /, /triage, /about, /services, /contact
+    │   └── images/               # home-visit-hero, about-clinic, wound-care, post-op-care, triage-support, sterile-supplies
     └── src/
-        ├── App.jsx               # Public & ProtectedRoute routing
-        ├── api/axiosClient.js    # Base URL normalization, JWT & 401 interceptors
-        ├── context/AuthContext.jsx
+        ├── App.jsx               # ThemeProvider, AuthProvider, Public & ProtectedRoute routing
+        ├── api/axiosClient.js    # VITE_API_BASE_URL / VITE_API_URL normalization, JWT & 401 interceptors
+        ├── constants/clinicInfo.js
+        ├── context/              # AuthContext.jsx, ThemeContext.jsx
         ├── layouts/AdminLayout.jsx
-        ├── components/           # BrandLogo, NurseRecruitmentModal, BillingPosPanel, etc.
-        └── pages/                # LandingPage, Login, PublicTriage, PatientPortal, NurseMobileView, AdminDashboard
+        ├── components/           # PublicNavbar, PublicFooter, WhatsAppFloatButton, BrandLogo, NurseRecruitmentModal, BillingPosPanel, etc.
+        └── pages/                # LandingPage, AboutPage, ServicesPage, ContactPage, Login, PublicTriage, PatientPortal, NurseMobileView, AdminDashboard
 ```
 
 For full request/response schemas, query parameters, multipart field names, and HTTP error codes, see **[api_structure.md](./api_structure.md)**.
@@ -182,20 +194,26 @@ For full request/response schemas, query parameters, multipart field names, and 
   - Digital Patient Triage & Pre-Visit Assessment (`/triage`)
 - **Operating Hours:** 24-Hour Listing / Mon–Sun Home Visit & In-Center Support
 - **Official Email:** `noreply@realitynursingcare.tech`
-- **WhatsApp / Phone Placeholder:** `https://wa.me/947XXXXXXXX` *(configured via constant/env before production release)*
+- **WhatsApp Direct Chat:** `+94716694497` (`https://wa.me/94716694497`)
+- **Location Map:** Boralesgamuwa (Araliya Mawatha embed in footer & [Google Maps](https://maps.app.goo.gl/VSF2PNc7Gn1oFsTk6))
 
 > **Emergency Notice:** *For life-threatening medical emergencies, please call 1990 Suwa Seriya ambulance services immediately rather than waiting for an online triage response.*
 
 ---
 
-## Collaboration & Git Workflow
+## Git Branches, Deployment & Collaboration Workflow
 
-1. **Never push directly to `main`.** Always create a feature branch (e.g., `git checkout -b feat/public-pages`) and open a Pull Request (PR) for review.
-2. **Protect Critical Configuration & Routes:**
-   - Do not modify existing backend APIs (`backend/`) or existing routes (`/`, `/triage`, `/login`, `/patient`, `/nurse`, `/admin`) in `frontend/src/App.jsx`.
-   - Do not remove or alter `google-site-verification`, `<link rel="canonical" href="https://realitynursingcare.live/" />`, or `<noscript>` content in `frontend/index.html`.
-   - Preserve `frontend/vercel.json` SPA rewrites and keep `/` and `/triage` in `frontend/public/sitemap.xml` (appending `/about`, `/services`, `/contact` when added).
-3. **Verify Before Opening a PR:** Run `npm.cmd run build` inside `frontend/` and ensure zero build errors.
+- **Branch Structure:**
+  - `main`: Production branch auto-deployed to Vercel (`https://realitynursingcare.live`) and Render (`https://reality-nursing-api.onrender.com/api`).
+  - `feat/public-pages`: Feature branch for v2.0.0 public pages (`/about`, `/services`, `/contact`), light/dark theme, WhatsApp widget, and accessibility/responsive polish.
+  - `v1.0.0-backup-main`: Pre-v2.0.0 backup snapshot of `main`.
+- **Collaboration Rules:**
+  1. **Never push directly to `main`.** Create or work on a feature branch and open a Pull Request (PR) for review.
+  2. **Protect Critical Configuration & Routes:**
+     - Do not modify existing backend APIs (`backend/`) or existing routes (`/`, `/triage`, `/login`, `/patient`, `/nurse`, `/admin`) in `frontend/src/App.jsx`.
+     - Do not remove or alter `google-site-verification`, `<link rel="canonical" href="https://realitynursingcare.live/" />`, or `<noscript>` content in `frontend/index.html`.
+     - Preserve `frontend/vercel.json` SPA rewrites and keep `/`, `/triage`, `/about`, `/services`, and `/contact` in `frontend/public/sitemap.xml`.
+  3. **Verify Before Opening a PR:** Run `npm.cmd run build` inside `frontend/` and ensure zero build errors.
 
 ---
 

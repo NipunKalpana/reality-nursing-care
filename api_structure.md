@@ -1,7 +1,7 @@
 # Reality Nursing Care Center — Authoritative API, Content & Architecture Reference
 
-> **Purpose:** Single, self-contained technical specification for external collaborators building new public frontend pages (e.g., `/about`, `/services`, `/contact`, footer/navigation upgrades) on top of `reality-nursing-care-live` without breaking existing backend APIs, authentication/RBAC security, or SEO configuration.
-> **Source of Truth:** Every endpoint, payload, field name, status code, and security rule in this document is verified directly against `backend/server.js`, `backend/routes/`, `backend/controllers/`, `backend/models/`, `backend/middleware/`, `backend/utils/`, and `frontend/src/`.
+> **Purpose:** Single, self-contained technical specification for external collaborators and maintainers working on `reality-nursing-care-live` without breaking existing backend APIs, authentication/RBAC security, or SEO configuration.
+> **Source of Truth:** Every endpoint, payload, field name, status code, component, and security rule in this document is verified directly against `backend/server.js`, `backend/routes/`, `backend/controllers/`, `backend/models/`, `backend/middleware/`, `backend/utils/`, and `frontend/src/` (as of `v2.0.0`).
 
 ---
 
@@ -177,35 +177,46 @@ Collaborators should embed the exact verified business copy below when building 
 - **Contact & Operating Hours:**
   - **Operating Hours:** 24-Hour Listing / Mon–Sun Home Visit & In-Center Support
   - **Email:** `noreply@realitynursingcare.tech`
-  - **Phone / WhatsApp Chat Link:** Placeholder `https://wa.me/947XXXXXXXX` *(Store in a configurable constant or `VITE_WHATSAPP_NUMBER` / `VITE_CLINIC_PHONE` env var so the clinic owner can insert the live phone number without code edits)*
+  - **WhatsApp Direct Chat:** `+94716694497` (`https://wa.me/94716694497`)
+  - **Location Map:** Boralesgamuwa (Araliya Mawatha embed in `PublicFooter.jsx` & [Google Maps](https://maps.app.goo.gl/VSF2PNc7Gn1oFsTk6))
   - **Mandatory Emergency Notice:**
     > *"For life-threatening medical emergencies, please call 1990 Suwa Seriya ambulance services immediately rather than waiting for an online triage response."*
 
 ---
 
-## 4. Collaborator Frontend, Design & SEO Preservation Guidelines
+## 4. Frontend Design System, v2.0.0 Public Pages & SEO Preservation Guidelines
 
-### 4.1 Design System (`frontend/tailwind.config.js`) & Components
+### 4.1 Design System (`frontend/tailwind.config.js`, `ThemeContext.jsx`) & Shared Components
+- **Theme Mode:** Tailwind `darkMode: 'class'` managed by `frontend/src/context/ThemeContext.jsx` (`localStorage` key `'theme'`, defaulting to `'light'`).
 - **Colors:**
   - **Primary (Deep Teal):** `#0D9488` (`primary-600`, shades `50`–`900`: `#F0FDFA` to `#134E4A`)
   - **Emergency / Urgent CTAs:** `#DC2626` (`emergency-600`, shades `50`–`700`: `#FEF2F2` to `#B91C1C`)
-  - **Secondary / Neutral Text:** Slate Gray `#475569` (`slate-600`), `#0F172A` (`slate-900`), `#F8FAFC` (`slate-50`)
+  - **Secondary / Neutral Text:** Slate Gray `#475569` (`slate-600`), `#0F172A` (`slate-900`), `#F8FAFC` (`slate-50`), plus crisp `dark:bg-slate-950` / `dark:bg-slate-900` / `dark:text-slate-100` surfaces
   - **Font Family:** `Inter` (`font-sans`)
-- **Brand Logo:** Always use `<BrandLogo />` (`frontend/src/components/BrandLogo.jsx`, rendering `/favicon.png` with `alt="Reality Nursing Care Center Logo"`). Never re-introduce generic heart icons (`HeartPulse`) for the brand mark.
-- **Navigation & Footer Layout:**
-  - Responsive top navigation bar featuring `<BrandLogo />`, desktop links (`Home`, `Services`, `About Us`, `Contact`, `Public Triage`, and `Sign In / Create Account` or active role portal button), and a mobile hamburger menu toggle (`☰`) for `<768px` viewports.
-  - Structured **3-column Footer** (1: Brand & Boralesgamuwa service overview, 2: Public Navigation & Care Portals, 3: Service Areas, Hours & Contact/Emergency Notice).
-- **Zero Internal Labels:** Never render internal academic or specification identifiers (`SRS`, `REQ-`, `Section <number>`) anywhere in `frontend/src/`.
+- **Brand Logo (`BrandLogo.jsx`):** Always use `<BrandLogo />` (rendering `/favicon.png` with `alt="Reality Nursing Care Center Logo"`, `decoding="async"`, and light/dark fallback contrast). Never re-introduce generic heart icons for the brand mark.
+- **Public Navigation, Footer & WhatsApp Components (v2.0.0):**
+  - `frontend/src/components/PublicNavbar.jsx`: Sticky white/slate-900 top bar with `<BrandLogo />` (logo-only below `640px` via `hidden sm:block` on brand text to avoid ellipsis truncation), desktop navigation (`Home`, `About Us`, `Services`, `Contact`), Light/Dark theme toggle, desktop text-only `Sign In` / `Create Account` buttons, and `MobileHeroMenuToggle` (`☰` inside the emerald/teal hero on mobile).
+  - `frontend/src/components/PublicFooter.jsx`: 3-column `v2.0.0` footer with Boralesgamuwa location badge + Araliya Mawatha Google Maps `<iframe>` embed + direct Google Maps link (`https://maps.app.goo.gl/VSF2PNc7Gn1oFsTk6`), Quick Links, Contact + dark-mode readable `1990 Suwa Seriya` emergency box, and 4 team credits (`R.A.I. Rajapaksha`, `Nipun Kalpana Dissanayake`, `M.M.D.T. Bandara`, `V.R.A. Samaranayake`).
+  - `frontend/src/components/WhatsAppFloatButton.jsx`: Fixed bottom-right WhatsApp chat widget (`https://wa.me/94716694497`).
+  - `frontend/src/constants/clinicInfo.js`: Shared `SERVICE_AREAS` constant.
+- **Public Image Optimization & Copy Rules:**
+  - Local photos in `frontend/public/images/`: `home-visit-hero.jpg` (hero, eager loading), `about-clinic.jpg`, `wound-care.jpg`, `post-op-care.jpg`, `triage-support.jpg`, `sterile-supplies.jpg`.
+  - Every `<img>` uses descriptive natural English `alt` text and fallback contrast styling (`bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-sm`); all non-hero below-the-fold images include `loading="lazy"` and `decoding="async"`.
+- **Zero Internal Labels or Em/En-Dashes:** Never render internal tags (`SRS`, `REQ-`, `Section <number>`) or `—` / `–` characters anywhere in `frontend/src/`.
 
 ### 4.2 Routing & Auth Integrity (`frontend/src/App.jsx`)
-- **Preserve Existing Routes:**
+- **Public Routes (Unauthenticated):**
   - `/` (`LandingPage`)
+  - `/about` (`AboutPage`)
+  - `/services` (`ServicesPage`)
+  - `/contact` (`ContactPage`)
   - `/triage` (`PublicTriage`)
   - `/login` (`Login`)
-  - `/patient` (`ProtectedRoute` `['Patient']` → `PatientPortal`)
-  - `/nurse` (`ProtectedRoute` `['Nurse']` → `NurseMobileView`)
-  - `/admin` (`ProtectedRoute` `['Admin']` → `AdminDashboard`)
-- **Add New Public Routes Unauthenticated:** Mount `/about`, `/services`, and `/contact` directly in `<Routes>` outside `<ProtectedRoute>`. Keep `*` fallback redirecting to `/`.
+- **Protected Role Routes (`ProtectedRoute`):**
+  - `/patient` (`['Patient']` → `PatientPortal`)
+  - `/nurse` (`['Nurse']` → `NurseMobileView`)
+  - `/admin` (`['Admin']` → `AdminDashboard`)
+- Unknown paths (`*`) redirect to `/`.
 
 ### 4.3 SEO & Deployment Files Protection
 - **`frontend/index.html`:** Do **NOT** remove or alter:
@@ -214,13 +225,17 @@ Collaborators should embed the exact verified business copy below when building 
   - `<meta name="description">`, `<meta name="keywords">`, Open Graph (`og:*`) tags, and `/favicon.png` icon `<link>` tags
   - The `<noscript>` semantic HTML fallback block for non-JavaScript crawlers
 - **`frontend/vercel.json`:** Do **NOT** remove or alter the SPA rewrite rule (`"source": "/(.*)"` → `"destination": "/index.html"`).
-- **`frontend/public/robots.txt`:** Keep `User-agent: *` allowing public routes (`/`, `/login`, `/triage`, plus `/about`, `/services`, `/contact`) while disallowing `/admin`, `/nurse`, `/patient`.
-- **`frontend/public/sitemap.xml`:** Keep `https://realitynursingcare.live/` and `https://realitynursingcare.live/triage`, and append `/about`, `/services`, and `/contact` `<url>` entries when those pages are added.
+- **`frontend/public/robots.txt`:** Keep `User-agent: *` allowing public routes while disallowing `/admin`, `/nurse`, `/patient`.
+- **`frontend/public/sitemap.xml`:** Keep all 5 public URLs (`https://realitynursingcare.live/`, `/triage`, `/about`, `/services`, `/contact`).
 
-### 4.4 Git & Build Workflow
-1. **Never push directly to `main`.** Branch off `main` (e.g., `git checkout -b feat/public-pages`).
-2. Keep all API calls routed through `frontend/src/api/axiosClient.js` and `getApiErrorMessage()`.
-3. Before opening a Pull Request (PR), run a clean production build inside `frontend/`:
+### 4.4 Git Branches & Build Workflow
+1. **Branch Topology:**
+   - `main`: Production branch (auto-deployed via Vercel frontend & Render backend).
+   - `feat/public-pages`: Feature branch containing v2.0.0 public pages, theme toggle, WhatsApp widget, and accessibility updates.
+   - `v1.0.0-backup-main`: Pre-v2.0.0 backup branch of `main`.
+2. **Never push directly to `main`.** Branch off `main` and open a Pull Request (PR).
+3. Keep all API calls routed through `frontend/src/api/axiosClient.js` and `getApiErrorMessage()`.
+4. Before opening a PR, run a clean production build inside `frontend/`:
    ```powershell
    cd frontend
    npm.cmd run build
