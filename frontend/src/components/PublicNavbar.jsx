@@ -113,11 +113,11 @@ export default function PublicNavbar() {
         {/* Left: Brand Logo & Name */}
         <Link to="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <BrandLogo sizeClass="h-8 w-8 sm:h-10 sm:w-10" />
-          <div className="min-w-0">
+          <div className="hidden sm:block min-w-0">
             <p className="truncate text-xs sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
               Reality Nursing Care Center
             </p>
-            <p className="hidden sm:block text-xs font-medium text-primary-700 dark:text-primary-400">
+            <p className="text-xs font-medium text-primary-700 dark:text-primary-400">
               Clinical Home &amp; Center Wound Care
             </p>
           </div>
