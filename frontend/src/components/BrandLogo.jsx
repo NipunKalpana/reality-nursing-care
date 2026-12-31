@@ -6,7 +6,8 @@ export default function BrandLogo({
     <img
       src="/favicon.png"
       alt="Reality Nursing Care Center Logo"
-      className={`${sizeClass} shrink-0 rounded-lg object-contain ${className}`.trim()}
+      decoding="async"
+      className={`${sizeClass} shrink-0 rounded-lg object-contain bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 text-xs ${className}`.trim()}
     />
   );
 }

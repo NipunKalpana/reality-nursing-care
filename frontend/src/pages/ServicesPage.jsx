@@ -96,11 +96,13 @@ export default function ServicesPage() {
         <section className="mx-auto max-w-7xl px-4 py-12 sm:px-8 sm:py-16 space-y-10">
           {/* Highlight 1: Sterile Wound Dressing & Chronic Ulcer Care */}
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="lg:col-span-6 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="lg:col-span-6 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 text-sm">
               <img
                 src="/images/wound-care.jpg"
-                alt="Sterile wound dressing and chronic ulcer assessment by a nursing officer"
-                className="h-64 sm:h-80 w-full object-cover"
+                alt="Clinical nurse applying a sterile bandage dressing to a patient's wound"
+                loading="lazy"
+                decoding="async"
+                className="h-64 sm:h-80 w-full object-cover bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-sm"
               />
             </div>
             <div className="lg:col-span-6 space-y-4">
@@ -141,11 +143,13 @@ export default function ServicesPage() {
 
           {/* Highlight 2: Home-Visit Post-Operative & Bedside Nursing */}
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="lg:col-span-6 lg:order-2 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="lg:col-span-6 lg:order-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 text-sm">
               <img
                 src="/images/post-op-care.jpg"
-                alt="Home-visit post-operative nursing care and patient recovery support"
-                className="h-64 sm:h-80 w-full object-cover"
+                alt="Nursing officer checking a patient's blood pressure during a home care visit"
+                loading="lazy"
+                decoding="async"
+                className="h-64 sm:h-80 w-full object-cover bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-sm"
               />
             </div>
             <div className="lg:col-span-6 lg:order-1 space-y-4">
@@ -185,11 +189,13 @@ export default function ServicesPage() {
           </div>
           {/* Highlight 3: Sterile Supplies & Clinical Consumables */}
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="lg:col-span-6 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="lg:col-span-6 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 text-sm">
               <img
                 src="/images/sterile-supplies.jpg"
-                alt="Sterile medical supplies and clinical wound care consumables"
-                className="h-64 sm:h-80 w-full object-cover"
+                alt="Clean sterile medical gauze, bandages, gloves, and wound care supplies"
+                loading="lazy"
+                decoding="async"
+                className="h-64 sm:h-80 w-full object-cover bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-sm"
               />
             </div>
             <div className="lg:col-span-6 space-y-4">

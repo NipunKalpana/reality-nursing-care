@@ -146,11 +146,12 @@ export default function LandingPage() {
               {/* Hero Right Column: Framed Clinical Image (Desktop/Tablet) + Key Highlights */}
               <div className="lg:col-span-5 space-y-4">
                 <div className="hidden md:block overflow-hidden rounded-2xl border border-white/20 bg-white/10 shadow-2xl backdrop-blur-sm">
-                  <div className="relative h-64 lg:h-72 w-full overflow-hidden">
+                  <div className="relative h-64 lg:h-72 w-full overflow-hidden bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 text-sm">
                     <img
                       src="/images/home-visit-hero.jpg"
-                      alt="Registered nurse providing home-visit wound care in Boralesgamuwa and Colombo"
-                      className="h-full w-full object-cover"
+                      alt="Registered nursing officer assisting an elderly patient during a home visit"
+                      decoding="async"
+                      className="h-full w-full object-cover bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 text-sm"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-primary-900/80 via-primary-900/20 to-transparent" />
                     <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
@@ -354,11 +355,13 @@ export default function LandingPage() {
         {/* Pre-Visit Online Triage & Assessment Showcase */}
         <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-8">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="lg:col-span-5 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="lg:col-span-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 text-sm">
               <img
                 src="/images/triage-support.jpg"
-                alt="Pre-visit online wound triage support and rapid nurse screening"
-                className="h-64 sm:h-72 w-full object-cover"
+                alt="Nurse reviewing an online wound triage request on a smartphone"
+                loading="lazy"
+                decoding="async"
+                className="h-64 sm:h-72 w-full object-cover bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-sm"
               />
             </div>
 

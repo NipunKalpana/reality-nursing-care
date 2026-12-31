@@ -135,11 +135,13 @@ export default function AboutPage() {
             </div>
 
             <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md dark:border-slate-800 dark:bg-slate-900">
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-600 shadow-md dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 text-sm">
                 <img
                   src="/images/about-clinic.jpg"
-                  alt="Reality Nursing Care Center clinical preparation and patient care environment"
-                  className="h-72 sm:h-96 w-full object-cover"
+                  alt="Reality Nursing Care Center clinical team inside the care facility"
+                  loading="lazy"
+                  decoding="async"
+                  className="h-72 sm:h-96 w-full object-cover bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-sm"
                 />
                 <div className="border-t border-slate-100 bg-white px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                   <span className="font-semibold text-slate-900 dark:text-slate-100">
