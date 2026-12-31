@@ -20,7 +20,7 @@ import {
 import BrandLogo from '../components/BrandLogo';
 import NurseRecruitmentModal from '../components/NurseRecruitmentModal';
 import PublicFooter from '../components/PublicFooter';
-import PublicNavbar, { MobileHeroMenuToggle } from '../components/PublicNavbar';
+import PublicNavbar from '../components/PublicNavbar';
 import WhatsAppFloatButton from '../components/WhatsAppFloatButton';
 import { SERVICE_AREAS } from '../constants/clinicInfo';
 
@@ -85,12 +85,9 @@ export default function LandingPage() {
       <main className="flex-1">
         {/* Full-Width Emerald / Teal Hero Section */}
         <section className="bg-gradient-to-br from-primary-800 via-primary-700 to-primary-600 text-white">
-          <div className="mx-auto max-w-7xl px-4 pt-5 pb-12 sm:px-8 sm:py-16 lg:py-20">
+          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-16 lg:py-20">
             <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-7">
-                {/* Mobile Hamburger Menu inside Hero above Brand Pill */}
-                <MobileHeroMenuToggle className="mb-4" />
-
                 <div className="inline-flex items-center gap-2.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold tracking-wide uppercase backdrop-blur-sm">
                   <BrandLogo sizeClass="h-6 w-6 bg-white p-0.5 rounded-md" />
                   <span>Reality Nursing Care Center</span>
